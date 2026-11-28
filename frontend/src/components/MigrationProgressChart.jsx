@@ -1,5 +1,5 @@
 
-import { Card, CardContent, Typography, Box } from "@mui/material";
+import { Card, CardContent, Typography, Box, Chip } from "@mui/material";
 import {
   BarChart,
   Bar,
@@ -11,8 +11,8 @@ import {
   Cell,
 } from "recharts";
 
-// Sample migration stage progress (demo data)
-const migrationData = [
+// Temporary migration progress data until the backend API is connected
+const demoData = [
   { stage: "Schema Analysis", progress: 100, color: "#22c55e" },
   { stage: "Shadow Setup", progress: 80, color: "#38bdf8" },
   { stage: "Query Replay", progress: 65, color: "#818cf8" },
@@ -20,7 +20,22 @@ const migrationData = [
   { stage: "Cutover", progress: 0, color: "#64748b" },
 ];
 
-function MigrationProgressChart() {
+function MigrationProgressChart({ data = null }) {
+  // Use backend data when available; otherwise use demo data
+  const migrationData = data ?? demoData;
+
+  // Identify whether the chart uses demo or backend data
+  const isDemoData = data === null;
+
+  // Assign colors when the backend doesn't provide them
+  const chartData = migrationData.map((entry, index) => ({
+    ...entry,
+    progress: Number(entry.progress) || 0,
+    color:
+      entry.color ||
+      demoData[index % demoData.length].color,
+  }));
+
   return (
     <Card
       sx={{
@@ -44,14 +59,37 @@ function MigrationProgressChart() {
           Migration Progress
         </Typography>
 
-        <Typography variant="body2" color="#94a3b8" sx={{ mt: 0.5, mb: 2 }}>
-          Sample completion by migration stage
-        </Typography>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            mt: 0.5,
+            mb: 2,
+          }}
+        >
+          <Typography variant="body2" color="#94a3b8">
+            Completion by migration stage
+          </Typography>
+
+          <Chip
+            label={isDemoData ? "DEMO DATA" : "LIVE DATA"}
+            size="small"
+            sx={{
+              height: 20,
+              color: isDemoData ? "#38bdf8" : "#4ade80",
+              backgroundColor: isDemoData
+                ? "rgba(56,189,248,0.12)"
+                : "rgba(74,222,128,0.12)",
+              fontSize: "0.6rem",
+            }}
+          />
+        </Box>
 
         <Box sx={{ width: "100%", height: 260, minWidth: 0 }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
-              data={migrationData}
+              data={chartData}
               layout="vertical"
               margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
             >
@@ -97,7 +135,7 @@ function MigrationProgressChart() {
                 radius={[0, 6, 6, 0]}
                 background={{ fill: "#1e293b", radius: 6 }}
               >
-                {migrationData.map((entry) => (
+                {chartData.map((entry) => (
                   <Cell key={entry.stage} fill={entry.color} />
                 ))}
               </Bar>

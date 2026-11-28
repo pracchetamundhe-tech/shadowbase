@@ -1,4 +1,3 @@
-
 import { Card, CardContent, Typography, Box, Chip } from "@mui/material";
 
 // Demo health information until backend APIs are connected
@@ -128,16 +127,12 @@ function SystemHealthPanel() {
               </Typography>
             </Box>
 
-            <Chip
-              label="Not Created"
-              color="warning"
-              variant="outlined"
-            />
+            <Chip label="Not Created" color="warning" variant="outlined" />
           </Box>
 
           <Typography variant="body2" color="#94a3b8" sx={{ mt: 2 }}>
-            The shadow container will be created when the backend
-            Testcontainers integration is available.
+            The shadow container will be created when the backend Testcontainers
+            integration is available.
           </Typography>
 
           <Chip

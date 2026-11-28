@@ -1,5 +1,5 @@
 
-import { Card, CardContent, Typography, Box } from "@mui/material";
+import { Card, CardContent, Typography, Box, Chip } from "@mui/material";
 import {
   LineChart,
   Line,
@@ -10,8 +10,8 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-// Sample query activity data (demo values)
-const queryData = [
+// Temporary query activity data until the backend API is connected
+const demoData = [
   { time: "09 AM", queries: 120 },
   { time: "10 AM", queries: 180 },
   { time: "11 AM", queries: 150 },
@@ -21,7 +21,13 @@ const queryData = [
   { time: "03 PM", queries: 270 },
 ];
 
-function QueryActivityChart() {
+function QueryActivityChart({ data = null }) {
+  // Use backend data when available; otherwise use demo data
+  const queryData = data ?? demoData;
+
+  // Identify whether the chart uses demo or backend data
+  const isDemoData = data === null;
+
   return (
     <Card
       sx={{
@@ -45,9 +51,32 @@ function QueryActivityChart() {
           Query Activity
         </Typography>
 
-        <Typography variant="body2" color="#94a3b8" sx={{ mt: 0.5, mb: 2 }}>
-          Sample queries replayed over time
-        </Typography>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            mt: 0.5,
+            mb: 2,
+          }}
+        >
+          <Typography variant="body2" color="#94a3b8">
+            Queries replayed over time
+          </Typography>
+
+          <Chip
+            label={isDemoData ? "DEMO DATA" : "LIVE DATA"}
+            size="small"
+            sx={{
+              height: 20,
+              color: isDemoData ? "#38bdf8" : "#4ade80",
+              backgroundColor: isDemoData
+                ? "rgba(56,189,248,0.12)"
+                : "rgba(74,222,128,0.12)",
+              fontSize: "0.6rem",
+            }}
+          />
+        </Box>
 
         <Box sx={{ width: "100%", height: 260, minWidth: 0 }}>
           <ResponsiveContainer width="100%" height="100%">

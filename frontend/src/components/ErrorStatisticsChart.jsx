@@ -10,18 +10,23 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-// Example response based on the backend team's SQL query
-// These are demo values until the backend API is connected
-const errorData = [
+// Temporary data until the backend API is connected
+const demoData = [
   { error_message: "Unknown column name", count: 1 },
 ];
 
-function ErrorStatisticsChart() {
+function ErrorStatisticsChart({ data = null }) {
+  // Use backend data when available; otherwise use demo data
+  const errorData = data ?? demoData;
+
   // Calculate the total number of recorded errors
   const totalErrors = errorData.reduce(
-    (total, item) => total + item.count,
+    (total, item) => total + (Number(item.count) || 0),
     0
   );
+
+  // Identify whether the chart uses real or demo data
+  const isDemoData = data === null;
 
   return (
     <Card
@@ -46,18 +51,28 @@ function ErrorStatisticsChart() {
           Error Statistics
         </Typography>
 
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5, mb: 2 }}>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            mt: 0.5,
+            mb: 2,
+          }}
+        >
           <Typography variant="body2" color="#94a3b8">
             Migration errors by type
           </Typography>
 
           <Chip
-            label="DEMO DATA"
+            label={isDemoData ? "DEMO DATA" : "LIVE DATA"}
             size="small"
             sx={{
               height: 20,
-              color: "#38bdf8",
-              backgroundColor: "rgba(56,189,248,0.12)",
+              color: isDemoData ? "#38bdf8" : "#4ade80",
+              backgroundColor: isDemoData
+                ? "rgba(56,189,248,0.12)"
+                : "rgba(74,222,128,0.12)",
               fontSize: "0.6rem",
             }}
           />
@@ -113,7 +128,10 @@ function ErrorStatisticsChart() {
 
         <Typography variant="body2" color="#94a3b8">
           Total recorded errors:{" "}
-          <Box component="span" sx={{ color: "#f97316", fontWeight: "bold" }}>
+          <Box
+            component="span"
+            sx={{ color: "#f97316", fontWeight: "bold" }}
+          >
             {totalErrors}
           </Box>
         </Typography>

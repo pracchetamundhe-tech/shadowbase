@@ -31,8 +31,9 @@ export const apiRequest = async (endpoint, options = {}) => {
     }
 
     throw new Error(
-      "Unable to connect to the backend. Please check whether the server is running."
-    );
+  "Unable to connect to the backend. Please check whether the server is running.",
+  { cause: error }
+);
   }
 
   // Handle unsuccessful HTTP responses

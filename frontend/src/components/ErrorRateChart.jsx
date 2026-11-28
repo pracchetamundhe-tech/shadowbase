@@ -8,28 +8,42 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-// Example data based on the backend team's expected response
-// These are demo values until the backend API is connected
-const errorData = [
+// Temporary data until the backend API is connected
+const demoData = [
   { status: "SUCCESS", count: 3 },
   { status: "FAILURE", count: 1 },
 ];
 
-// Colors for successful and failed queries
-const COLORS = ["#22c55e", "#ef4444"];
+// Colors for query results
+const COLORS = {
+  SUCCESS: "#22c55e",
+  FAILURE: "#ef4444",
+};
 
-function ErrorRateChart() {
-  // Convert backend-style data into the format required by Recharts
-  const chartData = errorData.map((item) => ({
-    name: item.status === "SUCCESS" ? "Successful" : "Failed",
-    value: item.count,
+function ErrorRateChart({ data = null }) {
+  // Use backend data when available; otherwise use demo data
+  const chartSource = data ?? demoData;
+
+  // Convert backend response into Recharts format
+  const chartData = chartSource.map((item) => ({
+    name:
+      item.status === "SUCCESS"
+        ? "Successful"
+        : item.status === "FAILURE"
+          ? "Failed"
+          : item.status,
+    value: Number(item.count) || 0,
+    status: item.status,
   }));
 
-  // Calculate the total number of queries
+  // Calculate total queries
   const totalQueries = chartData.reduce(
     (total, item) => total + item.value,
     0
   );
+
+  // Identify whether the chart uses real or demo data
+  const isDemoData = data === null;
 
   return (
     <Card
@@ -54,17 +68,28 @@ function ErrorRateChart() {
           Success vs Failure
         </Typography>
 
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5, mb: 2 }}>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            mt: 0.5,
+            mb: 2,
+          }}
+        >
           <Typography variant="body2" color="#94a3b8">
             Query execution results
           </Typography>
+
           <Chip
-            label="DEMO DATA"
+            label={isDemoData ? "DEMO DATA" : "LIVE DATA"}
             size="small"
             sx={{
               height: 20,
-              color: "#38bdf8",
-              backgroundColor: "rgba(56,189,248,0.12)",
+              color: isDemoData ? "#38bdf8" : "#4ade80",
+              backgroundColor: isDemoData
+                ? "rgba(56,189,248,0.12)"
+                : "rgba(74,222,128,0.12)",
               fontSize: "0.6rem",
             }}
           />
@@ -83,7 +108,10 @@ function ErrorRateChart() {
                 stroke="none"
               >
                 {chartData.map((entry, index) => (
-                  <Cell key={entry.name} fill={COLORS[index]} />
+                  <Cell
+                    key={`${entry.status}-${index}`}
+                    fill={COLORS[entry.status] || "#38bdf8"}
+                  />
                 ))}
               </Pie>
 
@@ -99,7 +127,7 @@ function ErrorRateChart() {
             </PieChart>
           </ResponsiveContainer>
 
-          {/* Display total queries in the centre */}
+          {/* Total queries displayed in the centre */}
           <Box
             sx={{
               position: "absolute",
@@ -131,15 +159,19 @@ function ErrorRateChart() {
         >
           {chartData.map((item, index) => (
             <Box
-              key={item.name}
-              sx={{ display: "flex", alignItems: "center", gap: 0.7 }}
+              key={`${item.status}-${index}`}
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 0.7,
+              }}
             >
               <Box
                 sx={{
                   width: 9,
                   height: 9,
                   borderRadius: "50%",
-                  backgroundColor: COLORS[index],
+                  backgroundColor: COLORS[item.status] || "#38bdf8",
                 }}
               />
 

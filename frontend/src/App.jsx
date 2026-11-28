@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+
 import Editor from "@monaco-editor/react";
 
 import QueryActivityChart from "./components/QueryActivityChart";
@@ -44,6 +45,11 @@ const drawerWidth = 240;
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
+  // Chart data states (null means use the chart's demo data)
+const [queryActivityData, setQueryActivityData] = useState(null);
+const [successFailureData, setSuccessFailureData] = useState(null);
+const [migrationProgressData, setMigrationProgressData] = useState(null);
+const [errorStatisticsData, setErrorStatisticsData] = useState(null);
 
   const [sqlCode, setSqlCode] = useState(`-- Write your migration SQL here
 
@@ -531,26 +537,26 @@ CREATE TABLE users (
           }}
         >
           <Box sx={{ minWidth: 0, width: "100%" }}>
-            <QueryActivityChart />
-          </Box>
+  <QueryActivityChart data={queryActivityData} />
+</Box>
 
-          <Box sx={{ minWidth: 0, width: "100%" }}>
-            <ErrorRateChart />
-          </Box>
+<Box sx={{ minWidth: 0, width: "100%" }}>
+  <ErrorRateChart data={successFailureData} />
+</Box>
 
-          <Box sx={{ minWidth: 0, width: "100%" }}>
-            <MigrationProgressChart />
-          </Box>
+<Box sx={{ minWidth: 0, width: "100%" }}>
+  <MigrationProgressChart data={migrationProgressData} />
+</Box>
 
-          <Box sx={{ minWidth: 0, width: "100%" }}>
-            <ErrorStatisticsChart />
-          </Box>
-        </Box>
+<Box sx={{ minWidth: 0, width: "100%" }}>
+  <ErrorStatisticsChart data={errorStatisticsData} />
+</Box>
+</Box>
 
-        {/* System health and container monitoring */}
-        <SystemHealthPanel />
+{/* System health and container monitoring */}
+<SystemHealthPanel />
 
-        {/* Migration workspace */}
+{/* Migration workspace */}
         <Card
           sx={{
             background: "linear-gradient(145deg, #19263a, #111c2e)",
