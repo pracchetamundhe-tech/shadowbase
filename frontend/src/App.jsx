@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 
 import Editor from "@monaco-editor/react";
@@ -25,6 +24,8 @@ import {
   Chip,
   Divider,
   Grid,
+  ThemeProvider,
+  createTheme
 } from "@mui/material";
 
 import {
@@ -42,14 +43,26 @@ import {
 } from "@mui/icons-material";
 
 const drawerWidth = 240;
+const theme = createTheme({
+  typography: {
+    fontFamily: "'Inter', sans-serif",
+    h1: { fontFamily: "'Space Grotesk', sans-serif" },
+    h2: { fontFamily: "'Space Grotesk', sans-serif" },
+    h3: { fontFamily: "'Space Grotesk', sans-serif" },
+    h4: { fontFamily: "'Space Grotesk', sans-serif" },
+    h5: { fontFamily: "'Space Grotesk', sans-serif" },
+    h6: { fontFamily: "'Space Grotesk', sans-serif" },
+  },
+});
+
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
   // Chart data states (null means use the chart's demo data)
-const [queryActivityData, setQueryActivityData] = useState(null);
-const [successFailureData, setSuccessFailureData] = useState(null);
-const [migrationProgressData, setMigrationProgressData] = useState(null);
-const [errorStatisticsData, setErrorStatisticsData] = useState(null);
+  const [queryActivityData, setQueryActivityData] = useState(null);
+  const [successFailureData, setSuccessFailureData] = useState(null);
+  const [migrationProgressData, setMigrationProgressData] = useState(null);
+  const [errorStatisticsData, setErrorStatisticsData] = useState(null);
 
   const [sqlCode, setSqlCode] = useState(`-- Write your migration SQL here
 
@@ -144,6 +157,7 @@ CREATE TABLE users (
   };
 
   return (
+    <ThemeProvider theme={theme}>
     <Box
       sx={{
         display: "flex",
@@ -537,26 +551,26 @@ CREATE TABLE users (
           }}
         >
           <Box sx={{ minWidth: 0, width: "100%" }}>
-  <QueryActivityChart data={queryActivityData} />
-</Box>
+            <QueryActivityChart data={queryActivityData} />
+          </Box>
 
-<Box sx={{ minWidth: 0, width: "100%" }}>
-  <ErrorRateChart data={successFailureData} />
-</Box>
+          <Box sx={{ minWidth: 0, width: "100%" }}>
+            <ErrorRateChart data={successFailureData} />
+          </Box>
 
-<Box sx={{ minWidth: 0, width: "100%" }}>
-  <MigrationProgressChart data={migrationProgressData} />
-</Box>
+          <Box sx={{ minWidth: 0, width: "100%" }}>
+            <MigrationProgressChart data={migrationProgressData} />
+          </Box>
 
-<Box sx={{ minWidth: 0, width: "100%" }}>
-  <ErrorStatisticsChart data={errorStatisticsData} />
-</Box>
-</Box>
+          <Box sx={{ minWidth: 0, width: "100%" }}>
+            <ErrorStatisticsChart data={errorStatisticsData} />
+          </Box>
+        </Box>
 
-{/* System health and container monitoring */}
-<SystemHealthPanel />
+        {/* System health and container monitoring */}
+        <SystemHealthPanel />
 
-{/* Migration workspace */}
+        {/* Migration workspace */}
         <Card
           sx={{
             background: "linear-gradient(145deg, #19263a, #111c2e)",
@@ -824,9 +838,7 @@ CREATE TABLE users (
                 mb: 2,
               }}
             >
-              <Typography variant="h6">
-                Migration Execution Status
-              </Typography>
+              <Typography variant="h6">Migration Execution Status</Typography>
 
               <Chip label="Not Started" color="warning" size="small" />
             </Box>
@@ -957,6 +969,7 @@ CREATE TABLE users (
         </Card>
       </Box>
     </Box>
+    </ThemeProvider>
   );
 }
 
