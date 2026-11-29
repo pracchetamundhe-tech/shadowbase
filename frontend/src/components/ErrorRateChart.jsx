@@ -42,8 +42,9 @@ function ErrorRateChart({ data = null }) {
     0
   );
 
-  // Identify whether the chart uses real or demo data
+  // Identify demo data and empty API responses
   const isDemoData = data === null;
+  const isEmpty = chartData.length === 0;
 
   return (
     <Card
@@ -95,92 +96,112 @@ function ErrorRateChart({ data = null }) {
           />
         </Box>
 
+        {/* Show empty-state message or the chart */}
         <Box sx={{ width: "100%", height: 260, position: "relative" }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={chartData}
-                dataKey="value"
-                nameKey="name"
-                innerRadius={58}
-                outerRadius={88}
-                paddingAngle={4}
-                stroke="none"
-              >
-                {chartData.map((entry, index) => (
-                  <Cell
-                    key={`${entry.status}-${index}`}
-                    fill={COLORS[entry.status] || "#38bdf8"}
+          {isEmpty ? (
+            <Box
+              sx={{
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Typography color="#94a3b8">
+                No data available
+              </Typography>
+            </Box>
+          ) : (
+            <>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={chartData}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={58}
+                    outerRadius={88}
+                    paddingAngle={4}
+                    stroke="none"
+                  >
+                    {chartData.map((entry, index) => (
+                      <Cell
+                        key={`${entry.status}-${index}`}
+                        fill={COLORS[entry.status] || "#38bdf8"}
+                      />
+                    ))}
+                  </Pie>
+
+                  <Tooltip
+                    formatter={(value, name) => [`${value} queries`, name]}
+                    contentStyle={{
+                      background: "#111c2e",
+                      border: "1px solid #334760",
+                      borderRadius: 8,
+                      color: "#fff",
+                    }}
                   />
-                ))}
-              </Pie>
+                </PieChart>
+              </ResponsiveContainer>
 
-              <Tooltip
-                formatter={(value, name) => [`${value} queries`, name]}
-                contentStyle={{
-                  background: "#111c2e",
-                  border: "1px solid #334760",
-                  borderRadius: 8,
-                  color: "#fff",
+              {/* Total queries displayed in the centre */}
+              <Box
+                sx={{
+                  position: "absolute",
+                  top: "50%",
+                  left: "50%",
+                  transform: "translate(-50%, -50%)",
+                  textAlign: "center",
+                  pointerEvents: "none",
                 }}
-              />
-            </PieChart>
-          </ResponsiveContainer>
+              >
+                <Typography variant="h5" fontWeight="bold" color="white">
+                  {totalQueries}
+                </Typography>
 
-          {/* Total queries displayed in the centre */}
-          <Box
-            sx={{
-              position: "absolute",
-              top: "50%",
-              left: "50%",
-              transform: "translate(-50%, -50%)",
-              textAlign: "center",
-              pointerEvents: "none",
-            }}
-          >
-            <Typography variant="h5" fontWeight="bold" color="white">
-              {totalQueries}
-            </Typography>
-
-            <Typography variant="caption" color="#94a3b8">
-              Total Queries
-            </Typography>
-          </Box>
+                <Typography variant="caption" color="#94a3b8">
+                  Total Queries
+                </Typography>
+              </Box>
+            </>
+          )}
         </Box>
 
         {/* Chart legend */}
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "center",
-            gap: 2,
-            flexWrap: "wrap",
-          }}
-        >
-          {chartData.map((item, index) => (
-            <Box
-              key={`${item.status}-${index}`}
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 0.7,
-              }}
-            >
+        {!isEmpty && (
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "center",
+              gap: 2,
+              flexWrap: "wrap",
+            }}
+          >
+            {chartData.map((item, index) => (
               <Box
+                key={`${item.status}-${index}`}
                 sx={{
-                  width: 9,
-                  height: 9,
-                  borderRadius: "50%",
-                  backgroundColor: COLORS[item.status] || "#38bdf8",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 0.7,
                 }}
-              />
+              >
+                <Box
+                  sx={{
+                    width: 9,
+                    height: 9,
+                    borderRadius: "50%",
+                    backgroundColor: COLORS[item.status] || "#38bdf8",
+                  }}
+                />
 
-              <Typography variant="caption" color="#94a3b8">
-                {item.name}: {item.value}
-              </Typography>
-            </Box>
-          ))}
-        </Box>
+                <Typography variant="caption" color="#94a3b8">
+                  {item.name}: {item.value}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+        )}
       </CardContent>
     </Card>
   );

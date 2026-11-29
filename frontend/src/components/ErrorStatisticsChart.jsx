@@ -25,8 +25,9 @@ function ErrorStatisticsChart({ data = null }) {
     0
   );
 
-  // Identify whether the chart uses real or demo data
+  // Identify demo data and empty API responses
   const isDemoData = data === null;
+  const isEmpty = errorData.length === 0;
 
   return (
     <Card
@@ -78,52 +79,68 @@ function ErrorStatisticsChart({ data = null }) {
           />
         </Box>
 
+        {/* Show empty-state message or the bar chart */}
         <Box sx={{ width: "100%", height: 260, minWidth: 0 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={errorData}
-              layout="vertical"
-              margin={{ top: 10, right: 15, left: 5, bottom: 10 }}
+          {isEmpty ? (
+            <Box
+              sx={{
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
             >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="#263850"
-                horizontal={false}
-              />
+              <Typography color="#94a3b8">
+                No data available
+              </Typography>
+            </Box>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={errorData}
+                layout="vertical"
+                margin={{ top: 10, right: 15, left: 5, bottom: 10 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="#263850"
+                  horizontal={false}
+                />
 
-              <XAxis
-                type="number"
-                allowDecimals={false}
-                stroke="#64748b"
-                tick={{ fill: "#94a3b8", fontSize: 11 }}
-              />
+                <XAxis
+                  type="number"
+                  allowDecimals={false}
+                  stroke="#64748b"
+                  tick={{ fill: "#94a3b8", fontSize: 11 }}
+                />
 
-              <YAxis
-                type="category"
-                dataKey="error_message"
-                width={140}
-                stroke="#64748b"
-                tick={{ fill: "#cbd5e1", fontSize: 11 }}
-              />
+                <YAxis
+                  type="category"
+                  dataKey="error_message"
+                  width={140}
+                  stroke="#64748b"
+                  tick={{ fill: "#cbd5e1", fontSize: 11 }}
+                />
 
-              <Tooltip
-                formatter={(value) => [`${value} errors`, "Count"]}
-                contentStyle={{
-                  background: "#111c2e",
-                  border: "1px solid #334760",
-                  borderRadius: 8,
-                  color: "#fff",
-                }}
-              />
+                <Tooltip
+                  formatter={(value) => [`${value} errors`, "Count"]}
+                  contentStyle={{
+                    background: "#111c2e",
+                    border: "1px solid #334760",
+                    borderRadius: 8,
+                    color: "#fff",
+                  }}
+                />
 
-              <Bar
-                dataKey="count"
-                fill="#f97316"
-                radius={[0, 6, 6, 0]}
-                barSize={24}
-              />
-            </BarChart>
-          </ResponsiveContainer>
+                <Bar
+                  dataKey="count"
+                  fill="#f97316"
+                  radius={[0, 6, 6, 0]}
+                  barSize={24}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
         </Box>
 
         <Typography variant="body2" color="#94a3b8">

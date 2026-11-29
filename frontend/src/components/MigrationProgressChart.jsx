@@ -24,16 +24,15 @@ function MigrationProgressChart({ data = null }) {
   // Use backend data when available; otherwise use demo data
   const migrationData = data ?? demoData;
 
-  // Identify whether the chart uses demo or backend data
+  // Identify demo data and empty API responses
   const isDemoData = data === null;
+  const isEmpty = migrationData.length === 0;
 
   // Assign colors when the backend doesn't provide them
   const chartData = migrationData.map((entry, index) => ({
     ...entry,
     progress: Number(entry.progress) || 0,
-    color:
-      entry.color ||
-      demoData[index % demoData.length].color,
+    color: entry.color || demoData[index % demoData.length].color,
   }));
 
   return (
@@ -86,61 +85,77 @@ function MigrationProgressChart({ data = null }) {
           />
         </Box>
 
+        {/* Show empty-state message or the progress chart */}
         <Box sx={{ width: "100%", height: 260, minWidth: 0 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={chartData}
-              layout="vertical"
-              margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
+          {isEmpty ? (
+            <Box
+              sx={{
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
             >
-              <CartesianGrid
-                stroke="#263850"
-                strokeDasharray="3 3"
-                horizontal={false}
-              />
-
-              <XAxis
-                type="number"
-                domain={[0, 100]}
-                stroke="#94a3b8"
-                tick={{ fontSize: 10 }}
-                tickLine={false}
-                axisLine={false}
-                unit="%"
-              />
-
-              <YAxis
-                type="category"
-                dataKey="stage"
-                width={100}
-                stroke="#94a3b8"
-                tick={{ fontSize: 10 }}
-                tickLine={false}
-                axisLine={false}
-              />
-
-              <Tooltip
-                formatter={(value) => [`${value}%`, "Progress"]}
-                contentStyle={{
-                  background: "#111c2e",
-                  border: "1px solid #334760",
-                  borderRadius: 8,
-                  color: "#fff",
-                }}
-              />
-
-              <Bar
-                dataKey="progress"
-                barSize={17}
-                radius={[0, 6, 6, 0]}
-                background={{ fill: "#1e293b", radius: 6 }}
+              <Typography color="#94a3b8">
+                No data available
+              </Typography>
+            </Box>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={chartData}
+                layout="vertical"
+                margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
               >
-                {chartData.map((entry) => (
-                  <Cell key={entry.stage} fill={entry.color} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+                <CartesianGrid
+                  stroke="#263850"
+                  strokeDasharray="3 3"
+                  horizontal={false}
+                />
+
+                <XAxis
+                  type="number"
+                  domain={[0, 100]}
+                  stroke="#94a3b8"
+                  tick={{ fontSize: 10 }}
+                  tickLine={false}
+                  axisLine={false}
+                  unit="%"
+                />
+
+                <YAxis
+                  type="category"
+                  dataKey="stage"
+                  width={100}
+                  stroke="#94a3b8"
+                  tick={{ fontSize: 10 }}
+                  tickLine={false}
+                  axisLine={false}
+                />
+
+                <Tooltip
+                  formatter={(value) => [`${value}%`, "Progress"]}
+                  contentStyle={{
+                    background: "#111c2e",
+                    border: "1px solid #334760",
+                    borderRadius: 8,
+                    color: "#fff",
+                  }}
+                />
+
+                <Bar
+                  dataKey="progress"
+                  barSize={17}
+                  radius={[0, 6, 6, 0]}
+                  background={{ fill: "#1e293b", radius: 6 }}
+                >
+                  {chartData.map((entry) => (
+                    <Cell key={entry.stage} fill={entry.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          )}
         </Box>
       </CardContent>
     </Card>

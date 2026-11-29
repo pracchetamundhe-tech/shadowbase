@@ -25,8 +25,9 @@ function QueryActivityChart({ data = null }) {
   // Use backend data when available; otherwise use demo data
   const queryData = data ?? demoData;
 
-  // Identify whether the chart uses demo or backend data
+  // Identify demo data and empty API responses
   const isDemoData = data === null;
+  const isEmpty = queryData.length === 0;
 
   return (
     <Card
@@ -78,59 +79,75 @@ function QueryActivityChart({ data = null }) {
           />
         </Box>
 
+        {/* Show empty-state message or the line chart */}
         <Box sx={{ width: "100%", height: 260, minWidth: 0 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart
-              data={queryData}
-              margin={{ top: 10, right: 8, left: -15, bottom: 5 }}
+          {isEmpty ? (
+            <Box
+              sx={{
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
             >
-              <CartesianGrid
-                stroke="#263850"
-                strokeDasharray="3 3"
-                vertical={false}
-              />
+              <Typography color="#94a3b8">
+                No data available
+              </Typography>
+            </Box>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart
+                data={queryData}
+                margin={{ top: 10, right: 8, left: -15, bottom: 5 }}
+              >
+                <CartesianGrid
+                  stroke="#263850"
+                  strokeDasharray="3 3"
+                  vertical={false}
+                />
 
-              <XAxis
-                dataKey="time"
-                stroke="#94a3b8"
-                tick={{ fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-              />
+                <XAxis
+                  dataKey="time"
+                  stroke="#94a3b8"
+                  tick={{ fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
 
-              <YAxis
-                stroke="#94a3b8"
-                tick={{ fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-                width={42}
-              />
+                <YAxis
+                  stroke="#94a3b8"
+                  tick={{ fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={42}
+                />
 
-              <Tooltip
-                formatter={(value) => [`${value} queries`, "Replayed"]}
-                contentStyle={{
-                  background: "#111c2e",
-                  border: "1px solid #334760",
-                  borderRadius: 8,
-                  color: "#fff",
-                }}
-              />
+                <Tooltip
+                  formatter={(value) => [`${value} queries`, "Replayed"]}
+                  contentStyle={{
+                    background: "#111c2e",
+                    border: "1px solid #334760",
+                    borderRadius: 8,
+                    color: "#fff",
+                  }}
+                />
 
-              <Line
-                type="monotone"
-                dataKey="queries"
-                stroke="#38bdf8"
-                strokeWidth={3}
-                dot={{
-                  r: 4,
-                  fill: "#38bdf8",
-                  stroke: "#111c2e",
-                  strokeWidth: 2,
-                }}
-                activeDot={{ r: 7, fill: "#7dd3fc" }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+                <Line
+                  type="monotone"
+                  dataKey="queries"
+                  stroke="#38bdf8"
+                  strokeWidth={3}
+                  dot={{
+                    r: 4,
+                    fill: "#38bdf8",
+                    stroke: "#111c2e",
+                    strokeWidth: 2,
+                  }}
+                  activeDot={{ r: 7, fill: "#7dd3fc" }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          )}
         </Box>
       </CardContent>
     </Card>
