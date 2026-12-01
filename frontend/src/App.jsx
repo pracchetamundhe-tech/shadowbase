@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import Editor from "@monaco-editor/react";
 
@@ -41,7 +40,7 @@ import {
   Cloud,
 } from "@mui/icons-material";
 
-const drawerWidth = 350;
+const drawerWidth = 360;
 
 const theme = createTheme({
   typography: {
@@ -218,37 +217,35 @@ CREATE TABLE users (
               background: "linear-gradient(90deg, #111c2e, #131f33)",
             }}
           >
-            
-<Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-  <Shield sx={{ color: "#38bdf8", fontSize: 36 }} />
+            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+              <Shield sx={{ color: "#38bdf8", fontSize: 36 }} />
 
-  <Typography
-    variant="h6"
-    sx={{
-      fontSize: 40,
-      fontWeight: 800,
-      letterSpacing: 0.3,
-      whiteSpace: "nowrap",
-    }}
-  >
-    ShadowBase
-  </Typography>
+              <Typography
+                variant="h6"
+                sx={{
+                  fontSize: 40,
+                  fontWeight: 800,
+                  letterSpacing: 0.3,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                ShadowBase
+              </Typography>
 
-  <Chip
-    label="MIGRATION SANDBOX"
-    size="medium"
-    sx={{
-      color: "#38bdf8",
-      bgcolor: "#172c43",
-      fontSize: 11,
-      fontWeight: 700,
-      height: 28,
-      letterSpacing: 0.5,
-      whiteSpace: "nowrap",
-    }}
-  />
-</Box>
-
+              <Chip
+                label="MIGRATION SANDBOX"
+                size="medium"
+                sx={{
+                  color: "#38bdf8",
+                  bgcolor: "#172c43",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  height: 28,
+                  letterSpacing: 0.5,
+                  whiteSpace: "nowrap",
+                }}
+              />
+            </Box>
 
             <Chip
               icon={<Cloud />}
@@ -259,6 +256,7 @@ CREATE TABLE users (
         </AppBar>
 
         {/* Sidebar */}
+
         <Drawer
           variant="permanent"
           sx={{
@@ -267,12 +265,13 @@ CREATE TABLE users (
             "& .MuiDrawer-paper": {
               width: drawerWidth,
               boxSizing: "border-box",
-              background:
-                "linear-gradient(180deg, #111c2e 0%, #0c1422 100%)",
+              background: "linear-gradient(180deg, #111c2e 0%, #0c1422 100%)",
               color: "#cbd5e1",
               borderRight: "1px solid #263b55",
               pt: 10,
+              px: 1,
               boxShadow: "8px 0 30px rgba(0,0,0,0.15)",
+              overflowX: "hidden",
             },
           }}
         >
@@ -282,38 +281,61 @@ CREATE TABLE users (
             </Typography>
           </Box>
 
-          <List>
+          <List sx={{ px: 0.5, pt: 1 }}>
             {menuItems.map((item) => (
               <ListItemButton
                 key={item.name}
                 selected={activePage === item.name}
                 onClick={() => setActivePage(item.name)}
                 sx={{
-                  mx: 1.5,
+                  mx: 1,
                   mb: 1,
-                  py: 1.3,
-                  borderRadius: 2,
+                  py: 1.5,
+                  px: 2,
+                  minHeight: 48,
+                  borderRadius: "10px",
                   color: "#94a3b8",
+                  position: "relative",
+                  overflow: "hidden",
                   transition: "all 0.25s ease",
+
                   "&:hover": {
-                    bgcolor: "rgba(56, 189, 248, 0.08)",
+                    bgcolor: "rgba(56, 189, 248, 0.10)",
                     color: "#e0f2fe",
-                    transform: "translateX(3px)",
+                    transform: "translateX(4px)",
                   },
+
                   "&.Mui-selected": {
                     background:
-                      "linear-gradient(90deg, rgba(14,165,233,0.22), rgba(14,165,233,0.04))",
+                      "linear-gradient(90deg, rgba(14,165,233,0.20), rgba(14,165,233,0.05))",
                     color: "#38bdf8",
-                    borderLeft: "3px solid #38bdf8",
+                    boxShadow: "inset 3px 0 0 #38bdf8",
                   },
+
                   "&.Mui-selected:hover": {
                     bgcolor: "rgba(56, 189, 248, 0.16)",
+                    transform: "translateX(3px)",
+                  },
+
+                  "& .MuiListItemIcon-root": {
+                    color: "inherit",
+                    minWidth: 42,
+                    transition: "transform 0.25s ease",
+                  },
+
+                  "&:hover .MuiListItemIcon-root": {
+                    transform: "scale(1.08)",
+                  },
+
+                  "& .MuiListItemText-primary": {
+                    fontSize: "20px",
+                    fontWeight: activePage === item.name ? 700 : 500,
+                    letterSpacing: "0.2px",
+                    transition: "font-weight 0.2s ease",
                   },
                 }}
               >
-                <ListItemIcon sx={{ color: "inherit", minWidth: 40 }}>
-                  {item.icon}
-                </ListItemIcon>
+                <ListItemIcon>{item.icon}</ListItemIcon>
 
                 <ListItemText primary={item.name} />
               </ListItemButton>
@@ -417,84 +439,88 @@ CREATE TABLE users (
               mb: 3,
             }}
           >
-            
-<Card sx={{ ...panelStyle, minHeight: 155 }}>
-  <CardContent sx={{ p: 3, "&:last-child": { pb: 3 } }}>
-    <Typography
-      color="#94a3b8"
-      variant="body2"
-      sx={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.8 }}
-    >
-      PRODUCTION DATABASE
-    </Typography>
+            <Card sx={{ ...panelStyle, minHeight: 155 }}>
+              <CardContent sx={{ p: 3, "&:last-child": { pb: 3 } }}>
+                <Typography
+                  color="#94a3b8"
+                  variant="body2"
+                  sx={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.8 }}
+                >
+                  PRODUCTION DATABASE
+                </Typography>
 
-    <Box
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 1.5,
-        mt: 1.5,
-        flexWrap: "wrap",
-      }}
-    >
-      <Storage sx={{ color: "#38bdf8", fontSize: 28 }} />
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.5,
+                    mt: 1.5,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <Storage sx={{ color: "#38bdf8", fontSize: 28 }} />
 
-      <Typography variant="h6" sx={{ fontSize: 21, fontWeight: 700 }}>
-        MySQL
-      </Typography>
+                  <Typography
+                    variant="h6"
+                    sx={{ fontSize: 21, fontWeight: 700 }}
+                  >
+                    MySQL
+                  </Typography>
 
-      <Chip label="Not connected" size="small" color="warning" />
-    </Box>
+                  <Chip label="Not connected" size="small" color="warning" />
+                </Box>
 
-    <Typography
-      variant="caption"
-      color="#64748b"
-      sx={{ display: "block", mt: 4, fontSize: 20 }}
-    >
-      Source database environment
-    </Typography>
-  </CardContent>
-</Card>
+                <Typography
+                  variant="caption"
+                  color="#64748b"
+                  sx={{ display: "block", mt: 4, fontSize: 20 }}
+                >
+                  Source database environment
+                </Typography>
+              </CardContent>
+            </Card>
 
-<Card sx={{ ...panelStyle, minHeight: 155 }}>
-  <CardContent sx={{ p: 3, "&:last-child": { pb: 3 } }}>
-    <Typography
-      color="#94a3b8"
-      variant="body2"
-      sx={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.8 }}
-    >
-      SHADOW DATABASE
-    </Typography>
+            <Card sx={{ ...panelStyle, minHeight: 155 }}>
+              <CardContent sx={{ p: 3, "&:last-child": { pb: 3 } }}>
+                <Typography
+                  color="#94a3b8"
+                  variant="body2"
+                  sx={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.8 }}
+                >
+                  SHADOW DATABASE
+                </Typography>
 
-    <Box
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 1.5,
-        mt: 1.5,
-        flexWrap: "wrap",
-      }}
-    >
-      <Storage sx={{ color: "#a78bfa", fontSize: 28 }} />
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.5,
+                    mt: 1.5,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <Storage sx={{ color: "#a78bfa", fontSize: 28 }} />
 
-      <Typography variant="h6" sx={{ fontSize: 21, fontWeight: 700 }}>
-        MySQL Sandbox
-      </Typography>
+                  <Typography
+                    variant="h6"
+                    sx={{ fontSize: 21, fontWeight: 700 }}
+                  >
+                    MySQL Sandbox
+                  </Typography>
 
-      <Chip label="Not created" size="small" color="warning" />
-    </Box>
+                  <Chip label="Not created" size="small" color="warning" />
+                </Box>
 
-    <Typography
-      variant="caption"
-      color="#64748b"
-      sx={{ display: "block", mt: 1.5, fontSize: 20 }}
-    >
-      Isolated migration testing environment
-    </Typography>
-  </CardContent>
-</Card>
-</Box>
-
+                <Typography
+                  variant="caption"
+                  color="#64748b"
+                  sx={{ display: "block", mt: 1.5, fontSize: 20 }}
+                >
+                  Isolated migration testing environment
+                </Typography>
+              </CardContent>
+            </Card>
+          </Box>
 
           {/* Performance metrics heading */}
           <Box
@@ -890,9 +916,7 @@ CREATE TABLE users (
                   mb: 2,
                 }}
               >
-                <Typography variant="h6">
-                  Migration Execution Status
-                </Typography>
+                <Typography variant="h6">Migration Execution Status</Typography>
 
                 <Chip label="Not Started" color="warning" size="small" />
               </Box>
