@@ -20,15 +20,16 @@
 - Created and tested the replay request API.
 - Added validation for required replay request fields.
 - Tested migration events and replay requests using Postman.
+### Week 4 – Shared Aiven Kafka Integration
 
-**Week 4 – Shared Kafka and Aiven Integration**
-- Configured a shared Aiven Kafka broker for team integration.
-- Updated Kafka producer and consumer connection settings.
-- Configured SASL_SSL authentication using SCRAM-SHA-256.
-- Added PEM certificate-based SSL trust configuration.
-- Used environment variables for secure credential and certificate path management.
-- Pushed the latest Kafka configuration changes to the `bhumika` GitHub branch.
-
+- Connected the ShadowBase Spring Boot application to the shared Aiven Kafka service provided by Shreya.
+- Configured Kafka broker connection using SASL_SSL security and SCRAM-SHA-256 authentication.
+- Configured the SSL CA certificate (`ca.pem`) for secure communication.
+- Used environment variables to manage Kafka credentials securely.
+- Connected to the shared Kafka topics:
+  - `schema-migration-events`
+  - `replay-requests`
+- Tested the API by sending migration event JSON through Postman and received a successful HTTP 200 OK response.
 ### Technologies Used
 - Java
 - Spring Boot
