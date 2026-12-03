@@ -30,6 +30,15 @@
   - `schema-migration-events`
   - `replay-requests`
 - Tested the API by sending migration event JSON through Postman and received a successful HTTP 200 OK response.
+- Configured the SSL CA certificate (ca.pem) and environment variables for secure credentials.
+- Integrated with the shared Kafka topics:
+-  schema-migration-events
+-  replay-requests
+- Updated the ReplayRequest model to include the SQL query field.
+- Updated the ReplayRequestController to validate replay IDs, migration IDs, schema names, and SQL queries.
+- Updated the replay request payload to support the Replay Engine's proposed JSON structure.
+- Tested the replay request API using Postman and verified the successful HTTP response.
+- Coordinated with Shreya to test the shared Kafka integration and replay message flow
 ### Technologies Used
 - Java
 - Spring Boot
