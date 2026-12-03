@@ -4,6 +4,7 @@ import MigrationEditor from "./pages/MigrationEditor";
 import Environments from "./pages/Environments";
 import MigrationHistory from "./pages/MigrationHistory";
 import SettingsPage from "./pages/Settings";
+import Projects from "./pages/Projects";
 
 import {
   AppBar,
@@ -24,6 +25,7 @@ import {
 import {
   Dashboard as DashboardIcon,
   Code,
+  FolderOpen,
   Storage,
   History,
   Settings,
@@ -50,10 +52,12 @@ function App() {
 
   const menuItems = [
     { name: "Dashboard", icon: <DashboardIcon /> },
+    { name: "Projects", icon: <FolderOpen /> },
     { name: "Migration Editor", icon: <Code /> },
     { name: "Environments", icon: <Storage /> },
     { name: "Migration History", icon: <History /> },
     { name: "Settings", icon: <Settings /> },
+    
   ];
 
   return (
@@ -252,6 +256,8 @@ function App() {
             <MigrationHistory />
           ) : activePage === "Settings" ? (
             <SettingsPage />
+          ) : activePage === "Projects" ? (
+            <Projects />
           ) : (
             <Box sx={{ color: "white", mt: 3 }}>
               <Typography variant="h4" fontWeight="bold">
