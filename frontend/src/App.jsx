@@ -5,6 +5,7 @@ import Environments from "./pages/Environments";
 import MigrationHistory from "./pages/MigrationHistory";
 import SettingsPage from "./pages/Settings";
 import Projects from "./pages/Projects";
+import SchemaDiffViewer from "./pages/SchemaDiffViewer";
 
 import {
   AppBar,
@@ -26,6 +27,7 @@ import {
   Dashboard as DashboardIcon,
   Code,
   FolderOpen,
+  CompareArrows,
   Storage,
   History,
   Settings,
@@ -54,10 +56,10 @@ function App() {
     { name: "Dashboard", icon: <DashboardIcon /> },
     { name: "Projects", icon: <FolderOpen /> },
     { name: "Migration Editor", icon: <Code /> },
+    { name: "Schema Diff Viewer", icon: <CompareArrows /> },
     { name: "Environments", icon: <Storage /> },
     { name: "Migration History", icon: <History /> },
     { name: "Settings", icon: <Settings /> },
-    
   ];
 
   return (
@@ -258,6 +260,8 @@ function App() {
             <SettingsPage />
           ) : activePage === "Projects" ? (
             <Projects />
+          ) : activePage === "Schema Diff Viewer" ? (
+            <SchemaDiffViewer />
           ) : (
             <Box sx={{ color: "white", mt: 3 }}>
               <Typography variant="h4" fontWeight="bold">
