@@ -1,51 +1,53 @@
+
 package com.example.shadowbase.model;
 
 public class ReplayRequest {
-	    private String replayId;
-	    private String migrationId;
-	    private String schemaName;
-	    private String status;
 
-	    public ReplayRequest() {
-	    }
+    private String replayId;
+    private String migrationId;
+    private String schemaName;
+    private String query;
 
-	    public ReplayRequest(String replayId, String migrationId,
-	                         String schemaName, String status) {
-	        this.replayId = replayId;
-	        this.migrationId = migrationId;
-	        this.schemaName = schemaName;
-	        this.status = status;
-	    }
+    public ReplayRequest() {
+    }
 
-	    public String getReplayId() {
-	        return replayId;
-	    }
+    public ReplayRequest(String replayId, String migrationId,
+                         String schemaName, String query) {
+        this.replayId = replayId;
+        this.migrationId = migrationId;
+        this.schemaName = schemaName;
+        this.query = query;
+    }
 
-	    public void setReplayId(String replayId) {
-	        this.replayId = replayId;
-	    }
+    public String getReplayId() {
+        return replayId;
+    }
 
-	    public String getMigrationId() {
-	        return migrationId;
-	    }
+    public void setReplayId(String replayId) {
+        this.replayId = replayId;
+    }
 
-	    public void setMigrationId(String migrationId) {
-	        this.migrationId = migrationId;
-	    }
+    public String getMigrationId() {
+        return migrationId;
+    }
 
-	    public String getSchemaName() {
-	        return schemaName;
-	    }
+    public void setMigrationId(String migrationId) {
+        this.migrationId = migrationId;
+    }
 
-	    public void setSchemaName(String schemaName) {
-	        this.schemaName = schemaName;
-	    }
+    public String getSchemaName() {
+        return schemaName;
+    }
 
-	    public String getStatus() {
-	        return status;
-	    }
+    public void setSchemaName(String schemaName) {
+        this.schemaName = schemaName;
+    }
 
-	    public void setStatus(String status) {
-	        this.status = status;
-	    }
+    public String getQuery() {
+        return query;
+    }
+
+    public void setQuery(String query) {
+        this.query = query;
+    }
 }

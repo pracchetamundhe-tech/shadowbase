@@ -33,22 +33,16 @@ public class ReplayRequestController {
 
         Set<String> replayIds = new HashSet<>();
 
-      
         for (ReplayRequest request : requests) {
 
             if (request == null ||
                 isBlank(request.getReplayId()) ||
                 isBlank(request.getMigrationId()) ||
                 isBlank(request.getSchemaName()) ||
-                isBlank(request.getStatus())) {
+                isBlank(request.getQuery())) {
 
                 return ResponseEntity.badRequest()
                         .body("All replay request fields are required");
-            }
-
-            if (!"REPLAY_REQUESTED".equals(request.getStatus())) {
-                return ResponseEntity.badRequest()
-                        .body("Invalid replay status");
             }
 
             if (!replayIds.add(request.getReplayId())) {
@@ -57,7 +51,6 @@ public class ReplayRequestController {
             }
         }
 
-        // Send only after validation succeeds
         for (ReplayRequest request : requests) {
             replayRequestProducer.sendReplayRequest(request);
         }
