@@ -304,25 +304,37 @@ function SchemaDiffViewer() {
                       }}
                     >
                       <TableCell
-                        sx={{ color: "white", borderColor: "#293b55" }}
+                        sx={{
+                          color: "white",
+                          borderColor: "#293b55",
+                        }}
                       >
                         {change.table}
                       </TableCell>
 
                       <TableCell
-                        sx={{ color: "white", borderColor: "#293b55" }}
+                        sx={{
+                          color: "white",
+                          borderColor: "#293b55",
+                        }}
                       >
                         {change.column}
                       </TableCell>
 
                       <TableCell
-                        sx={{ color: "#94a3b8", borderColor: "#293b55" }}
+                        sx={{
+                          color: "#94a3b8",
+                          borderColor: "#293b55",
+                        }}
                       >
                         {change.production}
                       </TableCell>
 
                       <TableCell
-                        sx={{ color: "#94a3b8", borderColor: "#293b55" }}
+                        sx={{
+                          color: "#94a3b8",
+                          borderColor: "#293b55",
+                        }}
                       >
                         {change.shadow}
                       </TableCell>

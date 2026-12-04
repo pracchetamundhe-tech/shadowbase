@@ -1,6 +1,9 @@
+
 import { useState } from "react";
+
 import Dashboard from "./pages/Dashboard";
 import MigrationEditor from "./pages/MigrationEditor";
+import SQLWorkbench from "./pages/SQLWorkbench";
 import Environments from "./pages/Environments";
 import MigrationHistory from "./pages/MigrationHistory";
 import SettingsPage from "./pages/Settings";
@@ -57,6 +60,7 @@ function App() {
     { name: "Projects", icon: <FolderOpen /> },
     { name: "Migration Editor", icon: <Code /> },
     { name: "Schema Diff Viewer", icon: <CompareArrows /> },
+    { name: "SQL Workbench", icon: <Code /> },
     { name: "Environments", icon: <Storage /> },
     { name: "Migration History", icon: <History /> },
     { name: "Settings", icon: <Settings /> },
@@ -75,7 +79,6 @@ function App() {
           color: "#e2e8f0",
         }}
       >
-        {/* Top navigation */}
         <AppBar
           position="fixed"
           elevation={0}
@@ -134,7 +137,6 @@ function App() {
           </Toolbar>
         </AppBar>
 
-        {/* Sidebar */}
         <Drawer
           variant="permanent"
           sx={{
@@ -232,7 +234,6 @@ function App() {
           </Box>
         </Drawer>
 
-        {/* Main content */}
         <Box
           component="main"
           sx={{
@@ -262,6 +263,8 @@ function App() {
             <Projects />
           ) : activePage === "Schema Diff Viewer" ? (
             <SchemaDiffViewer />
+          ) : activePage === "SQL Workbench" ? (
+            <SQLWorkbench />
           ) : (
             <Box sx={{ color: "white", mt: 3 }}>
               <Typography variant="h4" fontWeight="bold">
