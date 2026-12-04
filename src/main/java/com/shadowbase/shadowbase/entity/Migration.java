@@ -4,7 +4,9 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Column;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 @Entity
 public class Migration {
@@ -16,8 +18,12 @@ public class Migration {
     @NotBlank(message = "Migration name is required")
     private String migrationName;
 
+    @NotBlank(message = "SQL query is required")
+    @Column(columnDefinition = "TEXT")
+    private String sqlQuery;
+
     @NotBlank(message = "Status is required")
-    @jakarta.validation.constraints.Pattern(regexp = "PENDING|RUNNING|COMPLETED|FAILED", message = "Status must be PENDING, RUNNING, COMPLETED, or FAILED")
+    @Pattern(regexp = "PENDING|RUNNING|COMPLETED|FAILED", message = "Status must be PENDING, RUNNING, COMPLETED, or FAILED")
     private String status;
 
     public Migration() {
@@ -33,6 +39,14 @@ public class Migration {
 
     public void setMigrationName(String migrationName) {
         this.migrationName = migrationName;
+    }
+
+    public String getSqlQuery() {
+        return sqlQuery;
+    }
+
+    public void setSqlQuery(String sqlQuery) {
+        this.sqlQuery = sqlQuery;
     }
 
     public String getStatus() {

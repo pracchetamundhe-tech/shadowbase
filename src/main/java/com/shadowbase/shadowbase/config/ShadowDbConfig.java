@@ -1,25 +1,30 @@
+
 package com.shadowbase.shadowbase.config;
 
 import javax.sql.DataSource;
-import org.springframework.context.annotation.Primary;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @Configuration
 public class ShadowDbConfig {
+
     @Primary
     @Bean(name = "shadowDataSource")
-    public DataSource shadowDataSource() {
+    public DataSource shadowDataSource(
+            @Value("${DB_PASSWORD}") String dbPassword) {
 
         DriverManagerDataSource dataSource = new DriverManagerDataSource();
 
         dataSource.setDriverClassName("com.mysql.cj.jdbc.Driver");
         dataSource.setUrl("jdbc:mysql://localhost:3306/shadowdb");
         dataSource.setUsername("root");
-        dataSource.setPassword("shadowpass");
+        dataSource.setPassword(dbPassword);
 
         return dataSource;
     }
@@ -32,14 +37,15 @@ public class ShadowDbConfig {
     }
 
     @Bean(name = "productionDataSource")
-    public DataSource productionDataSource() {
+    public DataSource productionDataSource(
+            @Value("${DB_PASSWORD}") String dbPassword) {
 
         DriverManagerDataSource dataSource = new DriverManagerDataSource();
 
         dataSource.setDriverClassName("com.mysql.cj.jdbc.Driver");
         dataSource.setUrl("jdbc:mysql://localhost:3306/productiondb");
         dataSource.setUsername("root");
-        dataSource.setPassword("shadowpass");
+        dataSource.setPassword(dbPassword);
 
         return dataSource;
     }

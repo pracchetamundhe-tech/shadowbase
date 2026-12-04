@@ -1,3 +1,4 @@
+
 package com.shadowbase.shadowbase.controller;
 
 import com.shadowbase.shadowbase.entity.Migration;
@@ -40,9 +41,15 @@ public class MigrationController {
         Migration existingMigration = migrationService.getMigrationById(id);
 
         existingMigration.setMigrationName(migration.getMigrationName());
+        existingMigration.setSqlQuery(migration.getSqlQuery());
         existingMigration.setStatus(migration.getStatus());
 
         return migrationService.saveMigration(existingMigration);
+    }
+
+    @PostMapping("/{id}/execute")
+    public Migration executeMigration(@PathVariable Long id) {
+        return migrationService.executeMigration(id);
     }
 
     @DeleteMapping("/{id}")
