@@ -9,6 +9,10 @@ import MigrationHistory from "./pages/MigrationHistory";
 import SettingsPage from "./pages/Settings";
 import Projects from "./pages/Projects";
 import SchemaDiffViewer from "./pages/SchemaDiffViewer";
+import MigrationSimulator from "./pages/MigrationSimulator";
+import MigrationSafety from "./pages/MigrationSafety";
+import SystemHealth from "./pages/SystemHealth";
+import MigrationAnalytics from "./pages/MigrationAnalytics";
 
 import {
   AppBar,
@@ -36,6 +40,8 @@ import {
   Settings,
   Shield,
   Cloud,
+  MonitorHeart,
+  BarChart,
 } from "@mui/icons-material";
 
 const drawerWidth = 360;
@@ -63,6 +69,10 @@ function App() {
     { name: "SQL Workbench", icon: <Code /> },
     { name: "Environments", icon: <Storage /> },
     { name: "Migration History", icon: <History /> },
+    { name: "Migration Simulator", icon: <CompareArrows /> },
+    { name: "Migration Safety", icon: <Shield /> },
+    { name: "System Health", icon: <MonitorHeart /> },
+    { name: "Migration Analytics", icon: <BarChart /> },
     { name: "Settings", icon: <Settings /> },
   ];
 
@@ -115,12 +125,12 @@ function App() {
               </Typography>
 
               <Chip
-                label="MIGRATION SANDBOX"
+                label="Zero-Downtime Schema MIGRATION SANDBOX"
                 size="medium"
                 sx={{
                   color: "#38bdf8",
                   bgcolor: "#172c43",
-                  fontSize: 11,
+                  fontSize: 15,
                   fontWeight: 700,
                   height: 28,
                   letterSpacing: 0.5,
@@ -156,7 +166,15 @@ function App() {
           }}
         >
           <Box sx={{ px: 2, py: 2 }}>
-            <Typography variant="caption" color="#64748b">
+            <Typography
+              variant="caption"
+              sx={{
+                color: "#94a3b8",
+                fontSize: "17px",
+                fontWeight: 700,
+                letterSpacing: "1.2px",
+              }}
+            >
               WORKSPACE
             </Typography>
           </Box>
@@ -265,6 +283,14 @@ function App() {
             <SchemaDiffViewer />
           ) : activePage === "SQL Workbench" ? (
             <SQLWorkbench />
+          ) : activePage === "Migration Simulator" ? (
+            <MigrationSimulator />
+          ) : activePage === "Migration Safety" ? (
+            <MigrationSafety />
+          ) : activePage === "System Health" ? (
+            <SystemHealth />
+            ) : activePage === "Migration Analytics" ? (
+  <MigrationAnalytics />
           ) : (
             <Box sx={{ color: "white", mt: 3 }}>
               <Typography variant="h4" fontWeight="bold">
