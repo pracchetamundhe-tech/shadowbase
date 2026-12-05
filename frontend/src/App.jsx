@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 
 import Dashboard from "./pages/Dashboard";
@@ -289,8 +288,8 @@ function App() {
             <MigrationSafety />
           ) : activePage === "System Health" ? (
             <SystemHealth />
-            ) : activePage === "Migration Analytics" ? (
-  <MigrationAnalytics />
+          ) : activePage === "Migration Analytics" ? (
+            <MigrationAnalytics />
           ) : (
             <Box sx={{ color: "white", mt: 3 }}>
               <Typography variant="h4" fontWeight="bold">

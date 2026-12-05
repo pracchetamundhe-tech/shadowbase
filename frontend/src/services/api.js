@@ -1,12 +1,8 @@
-
-// Read the backend URL from the environment configuration file
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
 export default API_BASE_URL;
 
-// Reusable function to send HTTP requests to the backend
 export const apiRequest = async (endpoint, options = {}) => {
-  // Check whether the backend URL is configured
   if (!API_BASE_URL) {
     throw new Error(
       "Backend URL is not configured. Please check your .env file."
@@ -16,7 +12,6 @@ export const apiRequest = async (endpoint, options = {}) => {
   let response;
 
   try {
-    // Send the request to the Spring Boot backend
     response = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
       headers: {
@@ -25,39 +20,34 @@ export const apiRequest = async (endpoint, options = {}) => {
       },
     });
   } catch (error) {
-    // Handle connection failures when the backend is unavailable
     if (error.name === "AbortError") {
       throw error;
     }
 
     throw new Error(
-  "Unable to connect to the backend. Please check whether the server is running.",
-  { cause: error }
-);
+      "Unable to connect to the backend. Please check whether the server is running.",
+      { cause: error }
+    );
   }
 
-  // Handle unsuccessful HTTP responses
   if (!response.ok) {
     let errorMessage = `Request failed with status ${response.status}`;
 
     try {
       const errorBody = await response.json();
-
       errorMessage =
         errorBody.message || errorBody.error || errorMessage;
     } catch {
-      // Keep the default error message if the response is not JSON
+      // Keep the default error message
     }
 
     throw new Error(errorMessage);
   }
 
-  // Handle successful responses with no content
   if (response.status === 204) {
     return null;
   }
 
-  // Check the response format before parsing
   const contentType = response.headers.get("content-type") || "";
 
   if (contentType.includes("application/json")) {
@@ -67,14 +57,14 @@ export const apiRequest = async (endpoint, options = {}) => {
   return response.text();
 };
 
-// Helper function to fetch data from the backend
+// GET request
 export const getRequest = (endpoint) => {
   return apiRequest(endpoint, {
     method: "GET",
   });
 };
 
-// Helper function to send data to the backend
+// POST request
 export const postRequest = (endpoint, data) => {
   return apiRequest(endpoint, {
     method: "POST",
@@ -85,22 +75,98 @@ export const postRequest = (endpoint, data) => {
   });
 };
 
-// Fetch dashboard performance metrics from the backend
-export const getMetrics = () => {
-  return getRequest("/api/metrics");
+// PUT request
+export const putRequest = (endpoint, data) => {
+  return apiRequest(endpoint, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(data),
+  });
 };
 
-// Fetch migration execution logs from the backend
-export const getMigrationLogs = () => {
-  return getRequest("/api/migrations/logs");
+// DELETE request
+export const deleteRequest = (endpoint) => {
+  return apiRequest(endpoint, {
+    method: "DELETE",
+  });
 };
 
-// Fetch the current migration execution status
-export const getMigrationStatus = () => {
-  return getRequest("/api/migrations/status");
+// Get all migrations
+export const getMigrations = () => {
+  return getRequest("/api/migrations");
 };
 
-// Send SQL migration queries to the backend for execution
-export const executeMigration = (sql) => {
-  return postRequest("/api/migrations/execute", { sql });
+// Get migration by ID
+export const getMigrationById = (id) => {
+  return getRequest(`/api/migrations/${encodeURIComponent(id)}`);
+};
+
+// Create migration
+export const createMigration = (migrationName, sqlQuery) => {
+  return postRequest("/api/migrations", {
+    migrationName,
+    sqlQuery,
+    status: "PENDING",
+  });
+};
+
+// Update migration
+export const updateMigration = (id, data) => {
+  return putRequest(`/api/migrations/${encodeURIComponent(id)}`, data);
+};
+
+// Execute an existing migration
+export const executeMigration = (id) => {
+  return apiRequest(
+    `/api/migrations/${encodeURIComponent(id)}/execute`,
+    {
+      method: "POST",
+    }
+  );
+};
+
+// Delete migration
+export const deleteMigration = (id) => {
+  return deleteRequest(`/api/migrations/${encodeURIComponent(id)}`);
+};
+
+// Get migration statistics
+export const getMigrationStatistics = () => {
+  return getRequest("/api/migrations/statistics");
+};
+
+// Get migration count by status
+export const getMigrationCountByStatus = (status) => {
+  return getRequest(
+    `/api/migrations/count/${encodeURIComponent(status)}`
+  );
+};
+
+// Search migrations
+export const searchMigrations = (name) => {
+  return getRequest(
+    `/api/migrations/search?name=${encodeURIComponent(name)}`
+  );
+};
+
+// Get paginated migrations
+export const getMigrationsPage = (page = 0, size = 5) => {
+  return getRequest(`/api/migrations/page?page=${page}&size=${size}`);
+};
+
+// Get replay logs
+export const getReplayLogs = () => {
+  return getRequest("/api/replay-logs");
+};
+
+// Get migration errors
+export const getMigrationErrors = () => {
+  return getRequest("/api/migration-errors");
+};
+
+// Check backend health
+export const checkBackendHealth = () => {
+  return getRequest("/api/health");
 };
