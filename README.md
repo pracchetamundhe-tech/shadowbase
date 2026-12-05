@@ -39,6 +39,69 @@
 - Updated the replay request payload to support the Replay Engine's proposed JSON structure.
 - Tested the replay request API using Postman and verified the successful HTTP response.
 - Coordinated with Shreya to test the shared Kafka integration and replay message flow
+
+
+## Docker Deployment
+
+### Prerequisites
+- Docker Desktop installed and running
+- Aiven Kafka account and credentials
+- Aiven CA certificate (`ca.pem`)
+
+### Configuration
+
+1. Create your environment file:
+
+```cmd
+copy .env.example .env
+```
+
+2. Update `.env` with your Aiven Kafka password.
+3. Place `ca.pem` inside `src/main/resources/`.
+
+### Build and Run
+
+Build the Docker image:
+
+```cmd
+docker compose build
+```
+
+Start the application:
+
+```cmd
+docker compose up -d
+```
+
+### Verify Application
+
+Check running containers:
+
+```cmd
+docker ps
+```
+
+Check application logs:
+
+```cmd
+docker logs --tail 100 shadowbase-app
+```
+
+The application runs on:
+
+`http://localhost:8081`
+
+### Stop Application
+
+```cmd
+docker compose down
+```
+
+### Security
+
+- Never commit `.env` or `ca.pem` to GitHub.
+- Use `.env.example` as a template.
+- Keep Kafka credentials private.
 ### Technologies Used
 - Java
 - Spring Boot
