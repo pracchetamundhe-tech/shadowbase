@@ -38,3 +38,4 @@ application-local.properties
 *.key
 *.p12
 *.jks
+consumer.properties
