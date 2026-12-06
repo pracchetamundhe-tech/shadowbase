@@ -30,6 +30,7 @@ import {
   checkBackendHealth,
 } from "../services/api";
 
+
 const panelStyle = {
   background: "linear-gradient(145deg, #19263a, #111c2e)",
   color: "white",
@@ -67,7 +68,8 @@ function Dashboard() {
   const [apiErrors, setApiErrors] = useState([]);
 
   const loadDashboardData = useCallback(async () => {
-  setApiErrors([]);
+    setLoading(true);
+    setApiErrors([]);
     const results = await Promise.allSettled([
       getMigrationStatistics(),
       getReplayLogs(),
@@ -561,16 +563,18 @@ function Dashboard() {
       >
         <Box sx={{ minWidth: 0 }}>
           <QueryActivityChart
-            data={replayLogs === null ? [] : queryActivityData}
-          />
+  data={replayLogs === null ? null : queryActivityData}
+/>
         </Box>
 
         <Box sx={{ minWidth: 0 }}>
-          <ErrorRateChart data={successFailureData} />
+          <ErrorRateChart
+  data={replayLogs === null ? null : successFailureData}
+/>
         </Box>
 
         <Box sx={{ minWidth: 0 }}>
-          <MigrationProgressChart data={[]} />
+          <MigrationProgressChart data={null} />
         </Box>
 
         <Box sx={{ minWidth: 0 }}>
@@ -580,7 +584,7 @@ function Dashboard() {
 
       {/* System Health */}
       <Box sx={{ width: "100%", mb: 3 }}>
-        <SystemHealthPanel />
+        <SystemHealthPanel backendOnline={backendOnline} />
       </Box>
     </Box>
   );

@@ -1,37 +1,39 @@
+
 import { Card, CardContent, Typography, Box, Chip } from "@mui/material";
 
-// Demo health information until backend APIs are connected
-const healthItems = [
-  {
-    name: "Backend API",
-    status: "Offline",
-    description: "Spring Boot server is not connected",
-    color: "error",
-  },
-  {
-    name: "Production Database",
-    status: "Not Connected",
-    description: "MySQL production connection pending",
-    color: "warning",
-  },
-  {
-    name: "Shadow Database",
-    status: "Not Created",
-    description: "Waiting for sandbox initialization",
-    color: "warning",
-  },
-  {
-    name: "CDC Stream",
-    status: "Inactive",
-    description: "Debezium / Kafka connection pending",
-    color: "default",
-  },
-];
+function SystemHealthPanel({ backendOnline }) {
+  const healthItems = [
+    {
+      name: "Backend API",
+      status: backendOnline ? "Online" : "Offline",
+      description: backendOnline
+        ? "Spring Boot server is responding"
+        : "Spring Boot server is not connected",
+      color: backendOnline ? "success" : "error",
+    },
+    {
+      name: "Production Database",
+      status: "Not Verified",
+      description: "MySQL production connection pending",
+      color: "warning",
+    },
+    {
+      name: "Shadow Database",
+      status: "Not Verified",
+      description: "Waiting for sandbox initialization",
+      color: "warning",
+    },
+    {
+      name: "CDC Stream",
+      status: "Not Verified",
+      description: "Debezium / Kafka connection pending",
+      color: "default",
+    },
+  ];
 
-function SystemHealthPanel() {
   return (
     <Box sx={{ width: "100%", mt: 3, mb: 3 }}>
-      {/* Health monitoring section */}
+      {/* Health Monitoring */}
       <Typography variant="h5" fontWeight="bold" color="white" sx={{ mb: 0.5 }}>
         System Health
       </Typography>
@@ -81,7 +83,7 @@ function SystemHealthPanel() {
         ))}
       </Box>
 
-      {/* Container status section */}
+      {/* Container Status */}
       <Typography
         variant="h5"
         fontWeight="bold"
@@ -127,16 +129,20 @@ function SystemHealthPanel() {
               </Typography>
             </Box>
 
-            <Chip label="Not Created" color="warning" variant="outlined" />
+            <Chip
+              label="Not Verified"
+              color="warning"
+              variant="outlined"
+            />
           </Box>
 
           <Typography variant="body2" color="#94a3b8" sx={{ mt: 2 }}>
-            The shadow container will be created when the backend Testcontainers
-            integration is available.
+            Container information will be updated when backend
+            Testcontainers integration is available.
           </Typography>
 
           <Chip
-            label="DEMO STATUS"
+            label="PENDING BACKEND INTEGRATION"
             size="small"
             sx={{
               mt: 2,
