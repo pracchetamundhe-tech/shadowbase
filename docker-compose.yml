@@ -1,0 +1,22 @@
+
+services:
+  shadowbase-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: shadowbase-app
+
+    ports:
+      - "8081:8081"
+
+    env_file:
+      - .env
+
+    environment:
+      AIVEN_KAFKA_CA_PATH: /app/certs/ca.pem
+
+    volumes:
+      - ./src/main/resources/ca.pem:/app/certs/ca.pem:ro
+
+    restart: unless-stopped
