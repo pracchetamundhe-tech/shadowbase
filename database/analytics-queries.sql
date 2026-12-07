@@ -1,3 +1,5 @@
+USE productiondb;
+
 -- Success vs Failure
 
 SELECT status, COUNT(*) AS count

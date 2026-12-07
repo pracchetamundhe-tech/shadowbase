@@ -1,3 +1,5 @@
+USE productiondb;
+
 CREATE TABLE migration_errors(
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     replay_id VARCHAR(100),

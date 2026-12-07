@@ -29,3 +29,21 @@ shadowdb
 - customers
 - orders
 - payments
+
+Note
+
+These scripts are intended for a fresh setup.
+
+If productiondb or shadowdb already exist:
+
+DROP DATABASE IF EXISTS shadowdb;
+DROP DATABASE IF EXISTS productiondb;
+
+Then run the scripts again in the following order:
+
+1. production-db-setup.sql
+2. error-logging.sql
+3. clone-db.sql
+4. analytics-queries.sql
+
+The clone-db.sql script has been tested and verified on a fresh database setup.
