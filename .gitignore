@@ -32,9 +32,20 @@ build/
 ### VS Code ###
 .vscode/
 
+
 # Environment secrets
 .env
 .env.*
 
 # Aiven Kafka certificate
 src/main/resources/ca.pem
+
+# Local secrets and credentials
+.env
+.env.*
+application-local.properties
+*.key
+*.p12
+*.jks
+consumer.properties
+
