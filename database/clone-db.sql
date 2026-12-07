@@ -1,4 +1,8 @@
-CREATE DATABASE shadowdb;
+CREATE DATABASE IF NOT EXISTS shadowdb;
+
+DROP TABLE IF EXISTS shadowdb.customers;
+DROP TABLE IF EXISTS shadowdb.orders;
+DROP TABLE IF EXISTS shadowdb.payments;
 
 CREATE TABLE shadowdb.customers
 LIKE productiondb.customers;
