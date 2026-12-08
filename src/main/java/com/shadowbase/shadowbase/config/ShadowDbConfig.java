@@ -22,7 +22,7 @@ public class ShadowDbConfig {
         DriverManagerDataSource dataSource = new DriverManagerDataSource();
 
         dataSource.setDriverClassName("com.mysql.cj.jdbc.Driver");
-        dataSource.setUrl("jdbc:mysql://localhost:3306/shadowdb");
+        dataSource.setUrl("jdbc:mysql://127.0.0.1:3307/shadowdb");
         dataSource.setUsername("root");
         dataSource.setPassword(dbPassword);
 
@@ -43,7 +43,7 @@ public class ShadowDbConfig {
         DriverManagerDataSource dataSource = new DriverManagerDataSource();
 
         dataSource.setDriverClassName("com.mysql.cj.jdbc.Driver");
-        dataSource.setUrl("jdbc:mysql://localhost:3306/productiondb");
+        dataSource.setUrl("jdbc:mysql://127.0.0.1:3307/productiondb");
         dataSource.setUsername("root");
         dataSource.setPassword(dbPassword);
 
@@ -57,3 +57,4 @@ public class ShadowDbConfig {
         return new JdbcTemplate(dataSource);
     }
 }
+
