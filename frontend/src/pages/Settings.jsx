@@ -19,7 +19,6 @@ import {
   Storage,
   Code,
   DesktopWindows,
-  
   Info,
 } from "@mui/icons-material";
 
@@ -31,15 +30,71 @@ const panelStyle = {
   boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
 };
 
+const DEFAULT_SETTINGS = {
+  editorMinimap: true,
+  wordWrap: true,
+  notifications: true,
+  compactMode: false,
+  apiUrl: "http://localhost:8081",
+};
+
+function getSavedSettings() {
+  try {
+    const saved = localStorage.getItem("shadowbase-settings");
+
+    return saved
+      ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) }
+      : DEFAULT_SETTINGS;
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
 function Settings() {
-  const [editorMinimap, setEditorMinimap] = useState(true);
-  const [wordWrap, setWordWrap] = useState(true);
-  const [notifications, setNotifications] = useState(true);
-  const [compactMode, setCompactMode] = useState(false);
-  const [apiUrl, setApiUrl] = useState("http://localhost:8080");
+  const [settings, setSettings] = useState(getSavedSettings);
+  const [savedMessage, setSavedMessage] = useState("Settings not saved yet");
+
+  const {
+    editorMinimap,
+    wordWrap,
+    notifications,
+    compactMode,
+    apiUrl,
+  } = settings;
+
+  const updateSetting = (key, value) => {
+    setSettings((previous) => ({
+      ...previous,
+      [key]: value,
+    }));
+
+    setSavedMessage("Unsaved changes");
+  };
 
   const handleSave = () => {
-    alert("Settings saved for this session.");
+    const trimmedUrl = apiUrl.trim().replace(/\/+$/, "");
+
+    if (!trimmedUrl || !/^https?:\/\/.+/i.test(trimmedUrl)) {
+      setSavedMessage("Please enter a valid backend URL.");
+      return;
+    }
+
+    const updatedSettings = {
+      ...settings,
+      apiUrl: trimmedUrl,
+    };
+
+    try {
+      localStorage.setItem(
+        "shadowbase-settings",
+        JSON.stringify(updatedSettings)
+      );
+
+      setSettings(updatedSettings);
+      setSavedMessage("Settings saved successfully.");
+    } catch {
+      setSavedMessage("Unable to save settings in this browser.");
+    }
   };
 
   return (
@@ -81,7 +136,9 @@ function Settings() {
             control={
               <Switch
                 checked={compactMode}
-                onChange={(event) => setCompactMode(event.target.checked)}
+                onChange={(event) =>
+                  updateSetting("compactMode", event.target.checked)
+                }
               />
             }
             label={
@@ -102,7 +159,9 @@ function Settings() {
             control={
               <Switch
                 checked={notifications}
-                onChange={(event) => setNotifications(event.target.checked)}
+                onChange={(event) =>
+                  updateSetting("notifications", event.target.checked)
+                }
               />
             }
             label={
@@ -139,7 +198,7 @@ function Settings() {
             fullWidth
             size="small"
             value={apiUrl}
-            onChange={(event) => setApiUrl(event.target.value)}
+            onChange={(event) => updateSetting("apiUrl", event.target.value)}
             placeholder="Enter backend API URL"
             sx={{
               "& .MuiOutlinedInput-root": {
@@ -152,8 +211,8 @@ function Settings() {
 
           <Box sx={{ mt: 2 }}>
             <Chip
-              label="Backend integration pending"
-              color="warning"
+              label="Spring Boot API · Port 8081"
+              color="success"
               size="small"
             />
           </Box>
@@ -176,7 +235,9 @@ function Settings() {
             control={
               <Switch
                 checked={editorMinimap}
-                onChange={(event) => setEditorMinimap(event.target.checked)}
+                onChange={(event) =>
+                  updateSetting("editorMinimap", event.target.checked)
+                }
               />
             }
             label="Show editor minimap"
@@ -190,7 +251,9 @@ function Settings() {
             control={
               <Switch
                 checked={wordWrap}
-                onChange={(event) => setWordWrap(event.target.checked)}
+                onChange={(event) =>
+                  updateSetting("wordWrap", event.target.checked)
+                }
               />
             }
             label="Enable word wrap"
@@ -264,7 +327,14 @@ function Settings() {
       </Card>
 
       {/* Save Settings */}
-      <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+      <Box sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+        <Typography
+          variant="caption"
+          color={savedMessage.includes("successfully") ? "#4ade80" : "#94a3b8"}
+        >
+          {savedMessage}
+        </Typography>
+
         <Button
           variant="contained"
           onClick={handleSave}

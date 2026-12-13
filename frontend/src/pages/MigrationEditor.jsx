@@ -10,6 +10,10 @@ import {
   Button,
   Chip,
   Divider,
+  TextField,
+  CircularProgress,
+  Alert,
+  Stack,
 } from "@mui/material";
 
 import {
@@ -19,41 +23,117 @@ import {
   Shield,
   Save,
   RestartAlt,
+  Download,
 } from "@mui/icons-material";
 
-const panelStyle = {
-  background: "linear-gradient(145deg, #19263a, #111c2e)",
-  color: "white",
-  border: "1px solid #293b55",
-  borderRadius: 3,
-  boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
-  width: "100%",
-  minWidth: 0,
-};
+import {
+  createMigration,
+  executeMigration,
+  getMigrationById,
+} from "../services/api";
 
-const defaultSQL = `-- Write your migration SQL here
-
-CREATE TABLE users (
-  id INT PRIMARY KEY,
-  name VARCHAR(100)
+const defaultSQL = `CREATE TABLE shadowbase_test (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    test_name VARCHAR(100)
 );`;
 
-function MigrationEditor() {
+const panelStyle = {
+  background: "linear-gradient(145deg, #19263a, #111827)",
+  border: "1px solid rgba(255,255,255,0.08)",
+  borderRadius: 3,
+  color: "#fff",
+};
+
+const getStatusColor = (status) => {
+  switch (status) {
+    case "COMPLETED":
+      return "success";
+    case "FAILED":
+      return "error";
+    case "RUNNING":
+      return "warning";
+    default:
+      return "default";
+  }
+};
+
+const formatDate = (date) => {
+  if (!date) return "Not available";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "Not available";
+  }
+
+  return parsedDate.toLocaleString();
+};
+
+export default function MigrationEditor() {
   const [sqlCode, setSqlCode] = useState(defaultSQL);
-  const [isModified, setIsModified] = useState(false);
-  const [executionStatus, setExecutionStatus] = useState("Ready");
+  const [migrationName, setMigrationName] = useState(
+    "ShadowBase Test Migration"
+  );
+  const [isModified, setIsModified] = useState(true);
+
+  const [migrationId, setMigrationId] = useState(null);
+  const [migrationStatus, setMigrationStatus] = useState("NOT_SAVED");
+  const [executionTime, setExecutionTime] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [isRunning, setIsRunning] = useState(false);
 
   const [consoleOutput, setConsoleOutput] = useState([
-    "Console initialized. Waiting for execution...",
+    {
+      type: "INFO",
+      message: "SQL editor initialized.",
+      time: new Date().toLocaleTimeString(),
+    },
+    {
+      type: "INFO",
+      message: "Backend execution is available through the Migration API.",
+      time: new Date().toLocaleTimeString(),
+    },
   ]);
+
+  const addConsoleMessage = (type, message) => {
+    setConsoleOutput((previous) => [
+      ...previous,
+      {
+        type,
+        message,
+        time: new Date().toLocaleTimeString(),
+      },
+    ]);
+  };
+
+  const handleEditorChange = (value) => {
+    setSqlCode(value || "");
+    setIsModified(true);
+    setErrorMessage("");
+    setMigrationStatus("NOT_SAVED");
+  };
 
   const handleResetSQL = () => {
     setSqlCode(defaultSQL);
-    setIsModified(false);
+    setMigrationName("ShadowBase Test Migration");
+    setMigrationId(null);
+    setIsModified(true);
+    setMigrationStatus("NOT_SAVED");
+    setExecutionTime(null);
+    setLastUpdated(null);
+    setErrorMessage("");
+
+    addConsoleMessage("INFO", "Editor reset to the default SQL.");
   };
 
-  const handleSaveSQL = () => {
-    const blob = new Blob([sqlCode], { type: "text/sql" });
+  const handleDownloadSQL = () => {
+    const blob = new Blob([sqlCode], {
+      type: "text/sql;charset=utf-8",
+    });
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
 
@@ -62,95 +142,232 @@ function MigrationEditor() {
     link.click();
 
     URL.revokeObjectURL(url);
-    setIsModified(false);
+
+    addConsoleMessage("INFO", "SQL file downloaded.");
   };
 
-  const handleRunMigration = () => {
+  const saveMigration = async () => {
+    if (!migrationName.trim()) {
+      throw new Error("Please enter a migration name.");
+    }
+
     if (!sqlCode.trim()) {
-      setExecutionStatus("Failed");
-      setConsoleOutput([
-        "[ERROR] No SQL query found. Please enter a query first.",
-      ]);
+      throw new Error("SQL query cannot be empty.");
+    }
+
+    setIsSaving(true);
+
+    try {
+      addConsoleMessage("INFO", "Saving migration to backend...");
+
+      const result = await createMigration(
+        migrationName.trim(),
+        sqlCode
+      );
+
+      if (!result || !result.id) {
+        throw new Error(
+          "Migration was not saved. The backend did not return a migration ID."
+        );
+      }
+
+      setMigrationId(result.id);
+      setMigrationStatus(result.status || "PENDING");
+      setIsModified(false);
+      setExecutionTime(result.durationMs ?? null);
+      setLastUpdated(result.createdAt || new Date().toISOString());
+      setErrorMessage("");
+
+      addConsoleMessage(
+        "SUCCESS",
+        `Migration saved successfully. ID: ${result.id}`
+      );
+
+      return result.id;
+    } catch (error) {
+      addConsoleMessage(
+        "ERROR",
+        error.message || "Could not save migration."
+      );
+
+      throw error;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSaveMigration = async () => {
+    try {
+      await saveMigration();
+    } catch (error) {
+      setErrorMessage(error.message || "Migration save failed.");
+    }
+  };
+
+  const refreshMigrationDetails = async (id) => {
+    try {
+      const result = await getMigrationById(id);
+
+      if (result) {
+        setMigrationStatus(result.status || "PENDING");
+        setExecutionTime(result.durationMs ?? null);
+
+        setLastUpdated(
+          result.completedAt ||
+          result.startedAt ||
+          result.createdAt ||
+          null
+        );
+
+        setErrorMessage(result.errorMessage || "");
+
+        return result;
+      }
+    } catch {
+      addConsoleMessage(
+        "WARNING",
+        "Could not refresh migration details from the backend."
+      );
+    }
+
+    return null;
+  };
+
+  const handleRunMigration = async () => {
+    if (!sqlCode.trim()) {
+      setErrorMessage("Please enter SQL before running the migration.");
       return;
     }
 
-    setExecutionStatus("Running");
+    if (isRunning || isSaving) return;
 
-    setConsoleOutput([
-      "[INFO] Starting migration...",
-      "[INFO] Running in frontend demo mode.",
-      "[INFO] Waiting for execution result...",
-    ]);
+    setIsRunning(true);
+    setErrorMessage("");
+    setExecutionTime(null);
 
-    setTimeout(() => {
-      setExecutionStatus("Success");
+    let currentMigrationId = migrationId;
 
-      setConsoleOutput((previousMessages) => [
-        ...previousMessages,
-        "[SUCCESS] Demo migration completed.",
-        "[INFO] No SQL was executed against a database.",
-      ]);
-    }, 1000);
+    try {
+      addConsoleMessage("INFO", "Preparing migration execution...");
+
+      if (!currentMigrationId || isModified) {
+        currentMigrationId = await saveMigration();
+      }
+
+      addConsoleMessage(
+        "INFO",
+        `Executing migration ID ${currentMigrationId}...`
+      );
+
+      setMigrationStatus("RUNNING");
+
+      await executeMigration(currentMigrationId);
+
+      const result = await refreshMigrationDetails(currentMigrationId);
+
+      if (result?.status === "FAILED") {
+        throw new Error(
+          result.errorMessage || "Migration execution failed."
+        );
+      }
+
+      if (result?.status === "COMPLETED") {
+        addConsoleMessage(
+          "SUCCESS",
+          "Migration completed successfully on the shadow database."
+        );
+      } else {
+        addConsoleMessage(
+          "WARNING",
+          "Execution request completed. Check the migration status in the backend."
+        );
+      }
+    } catch (error) {
+      const result = currentMigrationId
+        ? await refreshMigrationDetails(currentMigrationId)
+        : null;
+
+      const message =
+        result?.errorMessage ||
+        error.message ||
+        "Migration execution failed.";
+
+      setMigrationStatus(result?.status || "FAILED");
+      setErrorMessage(message);
+
+      addConsoleMessage("ERROR", message);
+    } finally {
+      setIsRunning(false);
+    }
+  };
+
+  const handleClearConsole = () => {
+    setConsoleOutput([]);
   };
 
   return (
-    <Box sx={{ width: "100%", minWidth: 0 }}>
-      {/* Page Heading */}
-      <Box sx={{ mb: 3 }}>
-        <Typography
-          variant="h4"
-          fontWeight="bold"
-          sx={{
-            fontSize: { xs: "1.7rem", md: "2rem" },
-            letterSpacing: "-0.8px",
-            background: "linear-gradient(90deg, #ffffff, #93c5fd)",
-            backgroundClip: "text",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
-          }}
-        >
-          Migration Editor
-        </Typography>
+    <Box sx={{ p: { xs: 1, md: 3 }, color: "#fff" }}>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        justifyContent="space-between"
+        alignItems={{ xs: "flex-start", sm: "center" }}
+        spacing={2}
+        sx={{ mb: 3 }}
+      >
+        <Box>
+          <Typography variant="h4" fontWeight={700}>
+            Migration Editor
+          </Typography>
 
-        <Typography color="#94a3b8" sx={{ mt: 0.5 }}>
-          Write, edit, and safely test your database migration SQL.
-        </Typography>
-      </Box>
+          <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+            Create, save and execute database schema migrations.
+          </Typography>
+        </Box>
 
-      {/* SQL Editor */}
+        <Chip
+          label="Shadow Database Execution"
+          color="info"
+          variant="outlined"
+        />
+      </Stack>
+
       <Card sx={{ ...panelStyle, mb: 3 }}>
-        <CardContent sx={{ p: { xs: 2, md: 3 } }}>
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 1.5,
-              mb: 2,
-            }}
+        <CardContent>
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={1}
+            sx={{ mb: 2 }}
           >
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <Code sx={{ color: "#38bdf8" }} />
-              <Typography variant="h6" fontWeight="bold">
-                SQL Migration Workspace
-              </Typography>
-            </Box>
+            <Code color="info" />
+            <Typography variant="h6" fontWeight={600}>
+              SQL Workspace
+            </Typography>
+          </Stack>
 
-            <Chip
-              label={isModified ? "Unsaved Changes" : "Saved"}
-              size="small"
-              color={isModified ? "warning" : "success"}
-            />
-          </Box>
+          <TextField
+            fullWidth
+            label="Migration Name"
+            value={migrationName}
+            onChange={(event) => {
+              setMigrationName(event.target.value);
+              setIsModified(true);
+            }}
+            sx={{
+              mb: 2,
+              "& .MuiInputBase-root": { color: "#fff" },
+              "& .MuiInputLabel-root": { color: "#9ca3af" },
+              "& .MuiOutlinedInput-notchedOutline": {
+                borderColor: "#374151",
+              },
+            }}
+          />
 
           <Box
             sx={{
-              bgcolor: "#0b1120",
-              border: "1px solid #263247",
-              borderRadius: 2,
-              p: { xs: 1, md: 2 },
               overflow: "hidden",
+              border: "1px solid #374151",
+              borderRadius: 2,
             }}
           >
             <Editor
@@ -158,279 +375,242 @@ function MigrationEditor() {
               defaultLanguage="sql"
               theme="vs-dark"
               value={sqlCode}
-              onChange={(value) => {
-                setSqlCode(value || "");
-                setIsModified(true);
-              }}
+              onChange={handleEditorChange}
               options={{
                 minimap: { enabled: false },
                 fontSize: 14,
                 lineNumbers: "on",
                 automaticLayout: true,
                 scrollBeyondLastLine: false,
+                wordWrap: "on",
+                padding: { top: 15 },
               }}
             />
           </Box>
 
-          {/* Editor Buttons */}
-          <Box
-            sx={{
-              display: "flex",
-              gap: 1.5,
-              mt: 2,
-              flexWrap: "wrap",
-            }}
+          <Stack
+            direction="row"
+            flexWrap="wrap"
+            gap={1.5}
+            sx={{ mt: 2 }}
           >
             <Button
               variant="outlined"
               startIcon={<RestartAlt />}
               onClick={handleResetSQL}
-              sx={{ color: "#cbd5e1", borderColor: "#475569" }}
+              disabled={isRunning || isSaving}
             >
               Reset
             </Button>
 
             <Button
               variant="outlined"
-              startIcon={<Save />}
-              onClick={handleSaveSQL}
-              sx={{ color: "#cbd5e1", borderColor: "#475569" }}
+              startIcon={<Download />}
+              onClick={handleDownloadSQL}
             >
-              Save SQL
+              Download SQL
             </Button>
 
             <Button
               variant="contained"
-              startIcon={<PlayArrow />}
-              onClick={handleRunMigration}
-              sx={{
-                background: "linear-gradient(90deg, #0284c7, #2563eb)",
-              }}
+              color="info"
+              startIcon={
+                isSaving ? (
+                  <CircularProgress size={17} color="inherit" />
+                ) : (
+                  <Save />
+                )
+              }
+              onClick={handleSaveMigration}
+              disabled={isSaving || isRunning}
             >
-              Run Migration
+              {isSaving ? "Saving..." : "Save Migration"}
             </Button>
 
             <Button
-              variant="outlined"
-              startIcon={<Terminal />}
-              onClick={() => {
-                document
-                  .getElementById("execution-console")
-                  ?.scrollIntoView({ behavior: "smooth" });
-              }}
-              sx={{ color: "#cbd5e1", borderColor: "#475569" }}
+              variant="contained"
+              color="success"
+              startIcon={
+                isRunning ? (
+                  <CircularProgress size={17} color="inherit" />
+                ) : (
+                  <PlayArrow />
+                )
+              }
+              onClick={handleRunMigration}
+              disabled={isRunning || isSaving}
             >
-              View Console
+              {isRunning ? "Executing..." : "Run Migration"}
             </Button>
-          </Box>
+          </Stack>
+
+          {isModified && (
+            <Typography
+              variant="caption"
+              color="warning.main"
+              sx={{ display: "block", mt: 1.5 }}
+            >
+              Unsaved changes
+            </Typography>
+          )}
         </CardContent>
       </Card>
 
-      {/* Execution Console */}
-      <Card sx={{ ...panelStyle, mb: 3 }} id="execution-console">
-        <CardContent sx={{ p: { xs: 2, md: 3 } }}>
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 1,
-              mb: 2,
-            }}
+      {errorMessage && (
+        <Alert severity="error" sx={{ mb: 3, whiteSpace: "pre-wrap" }}>
+          {errorMessage}
+        </Alert>
+      )}
+
+      <Card sx={{ ...panelStyle, mb: 3 }}>
+        <CardContent>
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="center"
+            sx={{ mb: 2 }}
           >
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <Terminal sx={{ color: "#38bdf8" }} />
-              <Typography fontWeight="bold" color="white">
+            <Stack direction="row" alignItems="center" spacing={1}>
+              <Terminal color="info" />
+              <Typography variant="h6" fontWeight={600}>
                 Execution Console
               </Typography>
-            </Box>
+            </Stack>
 
-            <Chip
-              label={executionStatus}
+            <Button
               size="small"
-              color={
-                executionStatus === "Success"
-                  ? "success"
-                  : executionStatus === "Failed"
-                    ? "error"
-                    : executionStatus === "Running"
-                      ? "info"
-                      : "default"
-              }
-            />
-          </Box>
+              color="inherit"
+              onClick={handleClearConsole}
+            >
+              Clear Console
+            </Button>
+          </Stack>
 
           <Box
             sx={{
-              minHeight: 130,
-              maxHeight: 220,
+              background: "#080f1c",
+              borderRadius: 2,
+              p: 2,
+              minHeight: 150,
+              maxHeight: 280,
               overflowY: "auto",
               fontFamily: "monospace",
             }}
           >
-            {consoleOutput.map((message, index) => (
-              <Typography
-                key={index}
-                variant="body2"
-                sx={{
-                  color: message.includes("[SUCCESS]")
-                    ? "#4ade80"
-                    : message.includes("[ERROR]")
-                      ? "#f87171"
-                      : "#94a3b8",
-                  mb: 1,
-                  whiteSpace: "pre-wrap",
-                }}
-              >
-                {message}
+            {consoleOutput.length === 0 ? (
+              <Typography color="text.secondary" variant="body2">
+                Console is empty.
               </Typography>
-            ))}
+            ) : (
+              consoleOutput.map((item, index) => (
+                <Box
+                  key={`${item.time}-${index}`}
+                  sx={{ display: "flex", gap: 1, mb: 1 }}
+                >
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ minWidth: 90 }}
+                  >
+                    {item.time}
+                  </Typography>
+
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color:
+                        item.type === "ERROR"
+                          ? "#f87171"
+                          : item.type === "SUCCESS"
+                          ? "#4ade80"
+                          : item.type === "WARNING"
+                          ? "#facc15"
+                          : "#cbd5e1",
+                      whiteSpace: "pre-wrap",
+                      wordBreak: "break-word",
+                    }}
+                  >
+                    [{item.type}] {item.message}
+                  </Typography>
+                </Box>
+              ))
+            )}
           </Box>
-
-          <Divider sx={{ borderColor: "#263247", my: 1.5 }} />
-
-          <Button
-            size="small"
-            onClick={() => {
-              setConsoleOutput([]);
-              setExecutionStatus("Ready");
-            }}
-            sx={{ color: "#94a3b8" }}
-          >
-            Clear Console
-          </Button>
         </CardContent>
       </Card>
 
-      {/* Migration Execution Status */}
       <Card sx={{ ...panelStyle, mb: 3 }}>
-        <CardContent sx={{ p: { xs: 2, md: 3 } }}>
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 1,
-              mb: 2,
-            }}
+        <CardContent>
+          <Typography variant="h6" fontWeight={600} sx={{ mb: 2 }}>
+            Migration Execution Status
+          </Typography>
+
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={3}
+            flexWrap="wrap"
           >
-            <Typography variant="h6">
-              Migration Execution Status
-            </Typography>
-
-            <Chip
-              label={executionStatus}
-              size="small"
-              color={
-                executionStatus === "Success"
-                  ? "success"
-                  : executionStatus === "Failed"
-                    ? "error"
-                    : executionStatus === "Running"
-                      ? "info"
-                      : "warning"
-              }
-            />
-          </Box>
-
-          <Typography color="#94a3b8" variant="body2">
-            Latest Migration
-          </Typography>
-
-          <Typography sx={{ mt: 1 }}>
-            Schema Migration – users table
-          </Typography>
-
-          <Typography variant="caption" color="#64748b">
-            {executionStatus === "Ready"
-              ? "Waiting for migration execution"
-              : `Migration status: ${executionStatus}`}
-          </Typography>
-
-          <Box sx={{ display: "flex", gap: 5, flexWrap: "wrap", mt: 3 }}>
             <Box>
-              <Typography variant="caption" color="#94a3b8">
+              <Typography color="text.secondary" variant="body2">
+                Migration Status
+              </Typography>
+
+              <Chip
+                label={migrationStatus.replace("_", " ")}
+                color={getStatusColor(migrationStatus)}
+                sx={{ mt: 1 }}
+              />
+            </Box>
+
+            <Box>
+              <Typography color="text.secondary" variant="body2">
+                Migration ID
+              </Typography>
+              <Typography fontWeight={600}>
+                {migrationId ?? "Not saved"}
+              </Typography>
+            </Box>
+
+            <Box>
+              <Typography color="text.secondary" variant="body2">
                 Execution Time
               </Typography>
-              <Typography color="white">Demo mode</Typography>
+              <Typography fontWeight={600}>
+                {executionTime != null
+                  ? `${executionTime} ms`
+                  : "Not available"}
+              </Typography>
             </Box>
 
             <Box>
-              <Typography variant="caption" color="#94a3b8">
+              <Typography color="text.secondary" variant="body2">
                 Last Updated
               </Typography>
-              <Typography color="white">Demo mode</Typography>
+              <Typography fontWeight={600}>
+                {formatDate(lastUpdated)}
+              </Typography>
             </Box>
-          </Box>
+          </Stack>
         </CardContent>
       </Card>
 
-      {/* Migration Logs */}
       <Card sx={{ ...panelStyle, mb: 3 }}>
-        <CardContent sx={{ p: { xs: 2, md: 3 } }}>
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 1,
-              mb: 2,
-            }}
-          >
-            <Typography variant="h6">Migration Logs</Typography>
-            <Chip label="Sample Logs" size="small" color="info" />
-          </Box>
-
-          <Box sx={{ bgcolor: "#0b1220", borderRadius: 2, p: 2 }}>
-            <Typography color="#64748b" variant="caption" display="block">
-              10:30:01 AM
+        <CardContent>
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <Shield color="info" />
+            <Typography variant="h6" fontWeight={600}>
+              Migration Safety
             </Typography>
+          </Stack>
 
-            <Typography color="#4ade80" variant="body2" sx={{ mb: 1 }}>
-              [INFO] ShadowBase dashboard initialized
-            </Typography>
+          <Divider sx={{ my: 2, borderColor: "#374151" }} />
 
-            <Typography color="#64748b" variant="caption" display="block">
-              10:30:05 AM
-            </Typography>
-
-            <Typography color="#4ade80" variant="body2" sx={{ mb: 1 }}>
-              [INFO] SQL editor is ready
-            </Typography>
-
-            <Typography color="#64748b" variant="caption" display="block">
-              10:30:10 AM
-            </Typography>
-
-            <Typography color="#fbbf24" variant="body2">
-              [WAITING] Awaiting migration execution
-            </Typography>
-          </Box>
-        </CardContent>
-      </Card>
-
-      {/* Migration Safety */}
-      <Card sx={panelStyle}>
-        <CardContent sx={{ p: { xs: 2, md: 3 } }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <Shield sx={{ color: "#38bdf8" }} />
-            <Typography variant="h6">Migration Safety</Typography>
-          </Box>
-
-          <Typography color="#94a3b8" sx={{ mt: 1 }}>
-            Safety analysis will be available after migration testing.
-          </Typography>
-
-          <Typography variant="caption" color="#64748b">
-            No safety score available yet – waiting for actual test results.
-          </Typography>
+          <Alert severity="info">
+            Automated migration safety analysis is not connected yet.
+            No safety score or validation result is being assumed.
+          </Alert>
         </CardContent>
       </Card>
     </Box>
   );
 }
-
-export default MigrationEditor;

@@ -1,391 +1,425 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
+  Alert,
   Box,
+  Button,
   Card,
   CardContent,
-  Typography,
   Chip,
-  Button,
+  CircularProgress,
   Divider,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
+  FormControl,
+  InputLabel,
+  List,
+  ListItem,
+  ListItemText,
+  MenuItem,
+  Select,
+  Stack,
+  Typography,
 } from "@mui/material";
 
 import {
-  CompareArrows,
   Refresh,
+  CompareArrows,
+  Storage,
 } from "@mui/icons-material";
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8081"
+).replace(/\/$/, "");
+
 const panelStyle = {
-  background: "linear-gradient(145deg, #19263a, #111c2e)",
-  color: "white",
-  border: "1px solid #293b55",
+  background: "linear-gradient(145deg, #19263a, #111827)",
+  border: "1px solid rgba(255,255,255,0.08)",
   borderRadius: 3,
-  boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
+  color: "#fff",
 };
 
-const initialChanges = [
-  {
-    id: 1,
-    table: "users",
-    column: "phone_number",
-    production: "Not Available",
-    shadow: "VARCHAR(15)",
-    type: "Added",
-  },
-  {
-    id: 2,
-    table: "users",
-    column: "email",
-    production: "VARCHAR(100)",
-    shadow: "VARCHAR(255)",
-    type: "Modified",
-  },
-  {
-    id: 3,
-    table: "orders",
-    column: "legacy_code",
-    production: "INT",
-    shadow: "Not Available",
-    type: "Removed",
-  },
-  {
-    id: 4,
-    table: "orders",
-    column: "total_amount",
-    production: "INT",
-    shadow: "DECIMAL(10,2)",
-    type: "Modified",
-  },
-];
+export default function SchemaDiffViewer() {
+  const [migrations, setMigrations] = useState([]);
+  const [selectedMigrationId, setSelectedMigrationId] = useState("");
+  const [differences, setDifferences] = useState([]);
 
-function SchemaDiffViewer() {
-  const [changes, setChanges] = useState(initialChanges);
-  const [filter, setFilter] = useState("All");
+  const [loading, setLoading] = useState(true);
+  const [comparing, setComparing] = useState(false);
+  const [error, setError] = useState("");
+  const [compared, setCompared] = useState(false);
+  const [checkedAt, setCheckedAt] = useState(null);
 
-  const filteredChanges =
-    filter === "All"
-      ? changes
-      : changes.filter((change) => change.type === filter);
+  const loadMigrations = async () => {
+    setLoading(true);
+    setError("");
 
-  const counts = {
-    Added: changes.filter((item) => item.type === "Added").length,
-    Removed: changes.filter((item) => item.type === "Removed").length,
-    Modified: changes.filter((item) => item.type === "Modified").length,
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/migrations`);
+
+      if (!response.ok) {
+        throw new Error("Unable to load saved migrations.");
+      }
+
+      const data = await response.json();
+
+      setMigrations(data);
+
+      if (data.length > 0) {
+        setSelectedMigrationId((previous) => {
+          const exists = data.some(
+            (migration) => String(migration.id) === String(previous)
+          );
+
+          return exists ? previous : String(data[0].id);
+        });
+      } else {
+        setSelectedMigrationId("");
+        setDifferences([]);
+        setCompared(false);
+      }
+    } catch (err) {
+      setError(err.message || "Failed to load migrations.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleRefresh = () => {
-    setChanges([...initialChanges]);
-    setFilter("All");
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadMigrations();
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  const compareSchemas = async () => {
+    if (!selectedMigrationId) {
+      setError("Please select a saved migration first.");
+      return;
+    }
+
+    setComparing(true);
+    setError("");
+    setDifferences([]);
+    setCompared(false);
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/migrations/${selectedMigrationId}/safety-check`,
+        {
+          method: "POST",
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Schema comparison failed.");
+      }
+
+      const schemaCheck = (data.checks || []).find(
+        (check) => check.name === "Schema Compatibility"
+      );
+
+      if (!schemaCheck) {
+        throw new Error("Schema comparison result was not returned.");
+      }
+
+      setDifferences(data.schemaDifferences || []);
+      setCheckedAt(data.checkedAt || null);
+      setCompared(true);
+    } catch (err) {
+      setError(err.message || "Unable to compare database schemas.");
+    } finally {
+      setComparing(false);
+    }
   };
 
-  const getChangeStyle = (type) => {
-    if (type === "Added") {
-      return {
-        color: "#4ade80",
-        symbol: "+",
-      };
-    }
-
-    if (type === "Removed") {
-      return {
-        color: "#f87171",
-        symbol: "−",
-      };
-    }
-
-    return {
-      color: "#fbbf24",
-      symbol: "✎",
-    };
+  const resetComparison = () => {
+    setDifferences([]);
+    setCheckedAt(null);
+    setCompared(false);
+    setError("");
   };
 
   return (
-    <Box sx={{ width: "100%", minWidth: 0 }}>
-      {/* Page Heading */}
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 2,
-          mb: 3,
-        }}
+    <Box sx={{ p: { xs: 1, md: 3 }, color: "#fff" }}>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        justifyContent="space-between"
+        alignItems={{ xs: "flex-start", sm: "center" }}
+        spacing={2}
+        sx={{ mb: 3 }}
       >
         <Box>
-          <Typography
-            variant="h4"
-            fontWeight="bold"
-            color="white"
-          >
+          <Typography variant="h4" fontWeight={700}>
             Schema Diff Viewer
           </Typography>
 
-          <Typography color="#94a3b8" sx={{ mt: 0.5 }}>
-            Compare Production and Shadow database schemas.
+          <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+            Compare the live production and shadow database schemas.
           </Typography>
         </Box>
 
-        <Button
+        <Chip
+          icon={<CompareArrows />}
+          label="LIVE SCHEMA COMPARISON"
+          color="info"
           variant="outlined"
-          startIcon={<Refresh />}
-          onClick={handleRefresh}
-          sx={{
-            color: "white",
-            borderColor: "#475569",
-            textTransform: "none",
-            "&:hover": {
-              borderColor: "#38bdf8",
-              background: "rgba(56,189,248,0.08)",
-            },
-          }}
-        >
-          Refresh Comparison
-        </Button>
-      </Box>
+        />
+      </Stack>
 
-      {/* Database Comparison */}
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          {error}
+        </Alert>
+      )}
+
       <Card sx={{ ...panelStyle, mb: 3 }}>
         <CardContent>
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-around",
-              flexWrap: "wrap",
-              gap: 2,
-              py: 1,
-            }}
-          >
-            <Box>
-              <Typography color="#94a3b8" variant="body2">
-                SOURCE DATABASE
-              </Typography>
-
-              <Typography color="white" fontWeight="bold">
-                Production MySQL
-              </Typography>
-            </Box>
-
-            <CompareArrows
-              sx={{ color: "#38bdf8", fontSize: 32 }}
-            />
-
-            <Box>
-              <Typography color="#94a3b8" variant="body2">
-                TARGET DATABASE
-              </Typography>
-
-              <Typography color="white" fontWeight="bold">
-                Shadow MySQL
-              </Typography>
-            </Box>
-          </Box>
-        </CardContent>
-      </Card>
-
-      {/* Change Summary Cards */}
-      <Box
-        sx={{
-          display: "flex",
-          gap: 2,
-          flexWrap: "wrap",
-          mb: 3,
-        }}
-      >
-        {[
-          { label: "Added", color: "#4ade80" },
-          { label: "Removed", color: "#f87171" },
-          { label: "Modified", color: "#fbbf24" },
-        ].map((item) => (
-          <Card
-            key={item.label}
-            sx={{ ...panelStyle, flex: "1 1 150px" }}
-          >
-            <CardContent>
-              <Typography color="#94a3b8" variant="body2">
-                {item.label} Changes
-              </Typography>
-
-              <Typography
-                variant="h4"
-                fontWeight="bold"
-                sx={{ color: item.color, mt: 1 }}
-              >
-                {counts[item.label]}
-              </Typography>
-            </CardContent>
-          </Card>
-        ))}
-      </Box>
-
-      {/* Schema Differences Table */}
-      <Card sx={panelStyle}>
-        <CardContent>
-          <Typography
-            variant="h6"
-            fontWeight="bold"
-            color="white"
-          >
-            Schema Differences
+          <Typography variant="h6" fontWeight={600} sx={{ mb: 2 }}>
+            Database Comparison
           </Typography>
 
-          <Divider sx={{ borderColor: "#293b55", my: 2 }} />
-
-          {/* Filters */}
-          <Box
-            sx={{
-              display: "flex",
-              gap: 1,
-              flexWrap: "wrap",
-              mb: 2,
-            }}
+          <Stack
+            direction={{ xs: "column", md: "row" }}
+            spacing={2}
+            alignItems={{ xs: "stretch", md: "center" }}
           >
-            {["All", "Added", "Removed", "Modified"].map((item) => (
-              <Button
-                key={item}
-                size="small"
-                variant={filter === item ? "contained" : "outlined"}
-                onClick={() => setFilter(item)}
+            <Card
+              sx={{
+                ...panelStyle,
+                flex: 1,
+                background: "rgba(59,130,246,0.10)",
+              }}
+            >
+              <CardContent>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Storage color="info" />
+                  <Typography fontWeight={600}>
+                    Production Database
+                  </Typography>
+                </Stack>
+                <Typography color="text.secondary" variant="body2" sx={{ mt: 1 }}>
+                  productiondb
+                </Typography>
+              </CardContent>
+            </Card>
+
+            <CompareArrows color="info" />
+
+            <Card
+              sx={{
+                ...panelStyle,
+                flex: 1,
+                background: "rgba(16,185,129,0.10)",
+              }}
+            >
+              <CardContent>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Storage color="success" />
+                  <Typography fontWeight={600}>
+                    Shadow Database
+                  </Typography>
+                </Stack>
+                <Typography color="text.secondary" variant="body2" sx={{ mt: 1 }}>
+                  shadowdb
+                </Typography>
+              </CardContent>
+            </Card>
+          </Stack>
+
+          <Divider sx={{ my: 3, borderColor: "#374151" }} />
+
+          {loading ? (
+            <CircularProgress size={25} />
+          ) : migrations.length === 0 ? (
+            <Alert severity="info">
+              No saved migrations found. Save a migration in Migration Editor
+              before running the schema comparison.
+            </Alert>
+          ) : (
+            <FormControl fullWidth>
+              <InputLabel sx={{ color: "#9ca3af" }}>
+                Select Migration
+              </InputLabel>
+
+              <Select
+                value={selectedMigrationId}
+                label="Select Migration"
+                onChange={(event) => {
+                  setSelectedMigrationId(event.target.value);
+                  resetComparison();
+                }}
                 sx={{
-                  textTransform: "none",
-                  borderColor: "#475569",
+                  color: "#fff",
+                  ".MuiOutlinedInput-notchedOutline": {
+                    borderColor: "#475569",
+                  },
+                  ".MuiSvgIcon-root": {
+                    color: "#fff",
+                  },
                 }}
               >
-                {item}
-              </Button>
-            ))}
-          </Box>
+                {migrations.map((migration) => (
+                  <MenuItem
+                    key={migration.id}
+                    value={String(migration.id)}
+                  >
+                    {migration.migrationName} (ID: {migration.id})
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          )}
 
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  {[
-                    "Table",
-                    "Column",
-                    "Production",
-                    "Shadow",
-                    "Change",
-                  ].map((heading) => (
-                    <TableCell
-                      key={heading}
-                      sx={{
-                        color: "#94a3b8",
-                        borderColor: "#293b55",
-                        fontWeight: "bold",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {heading}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
+          <Stack direction="row" spacing={1.5} sx={{ mt: 2 }}>
+            <Button
+              variant="contained"
+              color="info"
+              startIcon={
+                comparing ? (
+                  <CircularProgress size={17} color="inherit" />
+                ) : (
+                  <CompareArrows />
+                )
+              }
+              onClick={compareSchemas}
+              disabled={loading || comparing || !selectedMigrationId}
+            >
+              {comparing ? "Comparing..." : "Compare Schemas"}
+            </Button>
 
-              <TableBody>
-                {filteredChanges.map((change) => {
-                  const style = getChangeStyle(change.type);
+            <Button
+              variant="outlined"
+              color="inherit"
+              startIcon={<Refresh />}
+              onClick={loadMigrations}
+              disabled={loading || comparing}
+            >
+              Refresh
+            </Button>
 
-                  return (
-                    <TableRow
-                      key={change.id}
-                      sx={{
-                        "&:hover": {
-                          background: "rgba(148,163,184,0.05)",
-                        },
-                      }}
-                    >
-                      <TableCell
-                        sx={{
-                          color: "white",
-                          borderColor: "#293b55",
-                        }}
-                      >
-                        {change.table}
-                      </TableCell>
-
-                      <TableCell
-                        sx={{
-                          color: "white",
-                          borderColor: "#293b55",
-                        }}
-                      >
-                        {change.column}
-                      </TableCell>
-
-                      <TableCell
-                        sx={{
-                          color: "#94a3b8",
-                          borderColor: "#293b55",
-                        }}
-                      >
-                        {change.production}
-                      </TableCell>
-
-                      <TableCell
-                        sx={{
-                          color: "#94a3b8",
-                          borderColor: "#293b55",
-                        }}
-                      >
-                        {change.shadow}
-                      </TableCell>
-
-                      <TableCell sx={{ borderColor: "#293b55" }}>
-                        <Chip
-                          label={`${style.symbol} ${change.type}`}
-                          size="small"
-                          sx={{
-                            color: style.color,
-                            borderColor: style.color,
-                            fontWeight: "bold",
-                          }}
-                          variant="outlined"
-                        />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-
-                {filteredChanges.length === 0 && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      align="center"
-                      sx={{
-                        color: "#94a3b8",
-                        borderColor: "#293b55",
-                        py: 4,
-                      }}
-                    >
-                      No schema changes found for this filter.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-
-          <Typography
-            color="#94a3b8"
-            variant="caption"
-            sx={{ mt: 2, display: "block" }}
-          >
-            Demo comparison data. Actual schema comparison requires
-            backend integration.
-          </Typography>
+            <Button
+              variant="outlined"
+              color="inherit"
+              onClick={resetComparison}
+              disabled={comparing}
+            >
+              Reset
+            </Button>
+          </Stack>
         </CardContent>
       </Card>
+
+      {compared && (
+        <>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: {
+                xs: "1fr 1fr",
+                md: "repeat(2, 1fr)",
+              },
+              gap: 2,
+              mb: 3,
+            }}
+          >
+            <Card sx={panelStyle}>
+              <CardContent>
+                <Typography color="text.secondary" variant="body2">
+                  Total Differences
+                </Typography>
+                <Typography
+                  variant="h4"
+                  fontWeight={700}
+                  color={differences.length > 0 ? "#facc15" : "#4ade80"}
+                  sx={{ mt: 1 }}
+                >
+                  {differences.length}
+                </Typography>
+              </CardContent>
+            </Card>
+
+            <Card sx={panelStyle}>
+              <CardContent>
+                <Typography color="text.secondary" variant="body2">
+                  Comparison Status
+                </Typography>
+                <Box sx={{ mt: 1 }}>
+                  <Chip
+                    label={differences.length > 0 ? "DIFFERENCES FOUND" : "MATCHED"}
+                    color={differences.length > 0 ? "warning" : "success"}
+                  />
+                </Box>
+              </CardContent>
+            </Card>
+          </Box>
+
+          <Card sx={panelStyle}>
+            <CardContent>
+              <Typography variant="h6" fontWeight={600}>
+                Schema Differences
+              </Typography>
+
+              <Divider sx={{ my: 2, borderColor: "#374151" }} />
+
+              {differences.length === 0 ? (
+                <Alert severity="success">
+                  Production and shadow database schemas match. No differences
+                  were detected.
+                </Alert>
+              ) : (
+                <>
+                  <Alert severity="warning" sx={{ mb: 2 }}>
+                    {differences.length} schema difference(s) detected.
+                    Review these before proceeding with migration.
+                  </Alert>
+
+                  <List disablePadding>
+                    {differences.map((difference, index) => (
+                      <ListItem
+                        key={`${difference}-${index}`}
+                        divider={index !== differences.length - 1}
+                        sx={{ borderColor: "#374151", px: 0, py: 1.5 }}
+                      >
+                        <ListItemText
+                          primary={
+                            <Typography
+                              color="#facc15"
+                              variant="body2"
+                              sx={{ wordBreak: "break-word" }}
+                            >
+                              {index + 1}. {difference}
+                            </Typography>
+                          }
+                        />
+                      </ListItem>
+                    ))}
+                  </List>
+                </>
+              )}
+
+              {checkedAt && (
+                <Typography
+                  color="text.secondary"
+                  variant="caption"
+                  sx={{ display: "block", mt: 2 }}
+                >
+                  Last compared: {new Date(checkedAt).toLocaleString()}
+                </Typography>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
+
+      {!compared && !comparing && (
+        <Alert severity="info">
+          Select a saved migration and click Compare Schemas to retrieve the
+          actual production-to-shadow schema differences.
+        </Alert>
+      )}
     </Box>
   );
 }
-
-export default SchemaDiffViewer;

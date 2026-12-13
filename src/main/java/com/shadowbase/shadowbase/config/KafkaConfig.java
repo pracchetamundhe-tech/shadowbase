@@ -36,6 +36,7 @@ public class KafkaConfig {
 
         factory.setConsumerFactory(consumerFactory);
         factory.setCommonErrorHandler(kafkaErrorHandler);
+        factory.setAutoStartup(false);
 
         return factory;
     }

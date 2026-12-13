@@ -1,14 +1,12 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8081"
+).replace(/\/$/, "");
 
 export default API_BASE_URL;
 
+// Common API request handler
 export const apiRequest = async (endpoint, options = {}) => {
-  if (!API_BASE_URL) {
-    throw new Error(
-      "Backend URL is not configured. Please check your .env file."
-    );
-  }
-
   let response;
 
   try {
@@ -93,6 +91,43 @@ export const deleteRequest = (endpoint) => {
   });
 };
 
+// ==============================
+// PROJECT APIs
+// ==============================
+
+export const getProjects = () => {
+  return getRequest("/api/projects");
+};
+
+export const getProjectById = (id) => {
+  return getRequest(`/api/projects/${encodeURIComponent(id)}`);
+};
+
+export const createProject = (projectData) => {
+  return postRequest("/api/projects", projectData);
+};
+
+export const updateProject = (id, projectData) => {
+  return putRequest(
+    `/api/projects/${encodeURIComponent(id)}`,
+    projectData
+  );
+};
+
+export const deleteProject = (id) => {
+  return deleteRequest(`/api/projects/${encodeURIComponent(id)}`);
+};
+
+export const searchProjects = (name) => {
+  return getRequest(
+    `/api/projects/search?name=${encodeURIComponent(name)}`
+  );
+};
+
+// ==============================
+// MIGRATION APIs
+// ==============================
+
 // Get all migrations
 export const getMigrations = () => {
   return getRequest("/api/migrations");
@@ -156,6 +191,10 @@ export const getMigrationsPage = (page = 0, size = 5) => {
   return getRequest(`/api/migrations/page?page=${page}&size=${size}`);
 };
 
+// ==============================
+// MONITORING APIs
+// ==============================
+
 // Get replay logs
 export const getReplayLogs = () => {
   return getRequest("/api/replay-logs");
@@ -169,4 +208,9 @@ export const getMigrationErrors = () => {
 // Check backend health
 export const checkBackendHealth = () => {
   return getRequest("/api/health");
+};
+
+// Get environment status
+export const getEnvironmentStatus = () => {
+  return getRequest("/api/environments/status");
 };

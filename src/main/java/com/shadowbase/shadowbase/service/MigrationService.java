@@ -5,14 +5,18 @@ import com.shadowbase.shadowbase.entity.Migration;
 import com.shadowbase.shadowbase.repository.MigrationRepository;
 
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.http.HttpStatus;
 
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.LinkedHashMap;
 
 @Service
 public class MigrationService {
@@ -44,6 +48,12 @@ public class MigrationService {
     }
 
     public void deleteMigration(Long id) {
+        if (!migrationRepository.existsById(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Migration not found with id: " + id);
+        }
+
         migrationRepository.deleteById(id);
     }
 
@@ -66,11 +76,15 @@ public class MigrationService {
         return migrationRepository.findByMigrationNameContainingIgnoreCase(name);
     }
 
-    public org.springframework.data.domain.Page<Migration> getMigrationsPaginated(
-            int page, int size) {
+    public Page<Migration> getMigrationsPaginated(int page, int size) {
 
-        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size);
+        if (page < 0 || size < 1 || size > 100) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Page must be non-negative and size must be between 1 and 100");
+        }
 
+        Pageable pageable = PageRequest.of(page, size);
         return migrationRepository.findAll(pageable);
     }
 
@@ -91,23 +105,64 @@ public class MigrationService {
                     "Migration has already been completed");
         }
 
+        if ("RUNNING".equals(migration.getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Migration is already running");
+        }
+
+        // Clear previous execution details before a retry.
+        migration.setErrorMessage(null);
+        migration.setDurationMs(null);
+
+        LocalDateTime startedAt = LocalDateTime.now();
+        long startNanos = System.nanoTime();
+
         migration.setStatus("RUNNING");
+        migration.setStartedAt(startedAt);
+        migration.setCompletedAt(null);
+
+        // Persist RUNNING status before executing SQL.
         migrationRepository.save(migration);
 
         try {
+            // IMPORTANT: SQL executes only against the shadow database.
             shadowJdbcTemplate.execute(migration.getSqlQuery());
 
             migration.setStatus("COMPLETED");
+            migration.setCompletedAt(LocalDateTime.now());
+            migration.setDurationMs(
+                    (System.nanoTime() - startNanos) / 1_000_000
+            );
+
             return migrationRepository.save(migration);
 
         } catch (Exception exception) {
 
+            String errorMessage = exception.getMessage();
+
+            if (errorMessage == null || errorMessage.isBlank()) {
+                errorMessage = "Unknown database execution error";
+            }
+
+            // Keep the stored error within the database column limit.
+            if (errorMessage.length() > 2000) {
+                errorMessage = errorMessage.substring(0, 2000);
+            }
+
             migration.setStatus("FAILED");
+            migration.setCompletedAt(LocalDateTime.now());
+            migration.setDurationMs(
+                    (System.nanoTime() - startNanos) / 1_000_000
+            );
+            migration.setErrorMessage(errorMessage);
+
             migrationRepository.save(migration);
 
             throw new ResponseStatusException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Migration execution failed");
+                    "Migration execution failed. Check the migration error details."
+            );
         }
     }
 }

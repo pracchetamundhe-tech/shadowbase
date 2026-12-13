@@ -1,197 +1,290 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
+  Alert,
   Box,
+  Button,
   Card,
   CardContent,
-  Typography,
-  Button,
   Chip,
+  CircularProgress,
   Divider,
   Grid,
+  Stack,
+  Typography,
 } from "@mui/material";
 
-import Refresh from "@mui/icons-material/Refresh";
-import Storage from "@mui/icons-material/Storage";
-import Cloud from "@mui/icons-material/Cloud";
-import Hub from "@mui/icons-material/Hub";
-import Api from "@mui/icons-material/Api";
-import MonitorHeart from "@mui/icons-material/MonitorHeart";
+import {
+  Refresh,
+  CheckCircle,
+  Error as ErrorIcon,
+  MonitorHeart,
+  Storage,
+  Dns,
+  Cloud,
+} from "@mui/icons-material";
 
-const services = [
-  {
-    name: "Production MySQL",
-    description: "Source database connection",
-    icon: <Storage />,
-    status: "Not Connected",
-  },
-  {
-    name: "Shadow MySQL",
-    description: "Temporary shadow database",
-    icon: <Storage />,
-    status: "Not Created",
-  },
-  {
-    name: "Docker",
-    description: "Container management",
-    icon: <Cloud />,
-    status: "Not Verified",
-  },
-  {
-    name: "Kafka",
-    description: "Event streaming platform",
-    icon: <Hub />,
-    status: "Inactive",
-  },
-  {
-    name: "Debezium CDC",
-    description: "Database change capture",
-    icon: <Hub />,
-    status: "Inactive",
-  },
-  {
-    name: "Spring Boot API",
-    description: "Backend service connection",
-    icon: <Api />,
-    status: "Not Connected",
-  },
-];
+import { getRequest } from "../services/api";
 
 const panelStyle = {
-  background: "linear-gradient(145deg, #111827, #172033)",
-  border: "1px solid #263449",
+  background: "linear-gradient(145deg, #19263a, #101a2b)",
+  border: "1px solid rgba(255,255,255,0.08)",
   borderRadius: 3,
-  color: "#e2e8f0",
+  color: "#fff",
 };
 
 export default function SystemHealth() {
-  const [lastChecked, setLastChecked] = useState(
-    "Not checked yet"
-  );
+  const [health, setHealth] = useState(null);
+  const [environment, setEnvironment] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [lastChecked, setLastChecked] = useState(null);
 
-  const handleRefresh = () => {
-    setLastChecked(new Date().toLocaleTimeString());
+  const fetchHealth = async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const results = await Promise.allSettled([
+        getRequest("/api/health"),
+        getRequest("/api/environments/status"),
+      ]);
+
+      if (results[0].status === "rejected") {
+        throw new Error(
+          results[0].reason?.message ||
+          "Backend health endpoint is unavailable."
+        );
+      }
+
+      const healthData = results[0].value;
+      const environmentData =
+        results[1].status === "fulfilled"
+          ? results[1].value
+          : null;
+
+      setHealth(healthData);
+      setEnvironment(environmentData);
+      setLastChecked(new Date());
+    } catch (err) {
+      setError(err.message || "Unable to retrieve system health.");
+      setHealth(null);
+      setEnvironment(null);
+    } finally {
+      setLoading(false);
+    }
   };
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchHealth();
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  const getStatus = (status) => {
+    const normalized = String(status || "").toUpperCase();
+
+    if (["UP", "CONNECTED", "RUNNING", "HEALTHY"].includes(normalized)) {
+      return "success";
+    }
+
+    if (["DOWN", "DISCONNECTED", "FAILED", "ERROR"].includes(normalized)) {
+      return "error";
+    }
+
+    return "warning";
+  };
+
+  const services = [
+    {
+      name: "Spring Boot Backend",
+      description: "Application server and REST API",
+      icon: <Dns />,
+      status: health ? "UP" : "UNKNOWN",
+    },
+    {
+      name: "Production Database",
+      description: "MySQL productiondb connection",
+      icon: <Storage />,
+      status: environment?.productionDatabase?.status || "UNKNOWN",
+    },
+    {
+      name: "Shadow Database",
+      description: "MySQL shadowdb connection",
+      icon: <Storage />,
+      status: environment?.shadowDatabase?.status || "UNKNOWN",
+    },
+    {
+      name: "Docker Engine",
+      description: "Container runtime availability",
+      icon: <Cloud />,
+      status: environment?.docker?.status || "UNKNOWN",
+    },
+    {
+      name: "Kafka",
+      description: "Event streaming broker",
+      icon: <Dns />,
+      status: "NOT VERIFIED",
+    },
+    {
+      name: "Debezium CDC",
+      description: "Database change data capture",
+      icon: <MonitorHeart />,
+      status: "NOT VERIFIED",
+    },
+  ];
+
+  const connectedCount = services.filter(
+    (service) => getStatus(service.status) === "success"
+  ).length;
+
+  const overallStatus = loading
+    ? "CHECKING"
+    : error
+      ? "ERROR"
+      : connectedCount === services.length
+        ? "HEALTHY"
+        : "PARTIAL";
+
   return (
-    <Box sx={{ width: "100%", color: "#e2e8f0" }}>
-      {/* Heading */}
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 2,
-          mb: 3,
-        }}
+    <Box sx={{ p: { xs: 2, md: 3 }, color: "#fff" }}>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        justifyContent="space-between"
+        alignItems={{ xs: "flex-start", sm: "center" }}
+        spacing={2}
+        mb={3}
       >
         <Box>
-          <Typography variant="h4" fontWeight="bold">
+          <Typography variant="h4" fontWeight={700}>
             System Health
           </Typography>
-
-          <Typography color="#94a3b8" sx={{ mt: 1 }}>
-            Monitor ShadowBase infrastructure and service availability.
+          <Typography color="gray" mt={0.5}>
+            Live status of ShadowBase services and infrastructure.
           </Typography>
         </Box>
 
         <Button
           variant="outlined"
           startIcon={<Refresh />}
-          onClick={handleRefresh}
-          sx={{
-            color: "#cbd5e1",
-            borderColor: "#475569",
-            textTransform: "none",
-          }}
+          onClick={fetchHealth}
+          disabled={loading}
+          sx={{ color: "#90caf9", borderColor: "#90caf9" }}
         >
-          Refresh Status
+          Refresh
         </Button>
-      </Box>
+      </Stack>
 
-      {/* Overall Status */}
       <Card sx={{ ...panelStyle, mb: 3 }}>
-        <CardContent sx={{ p: 3 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <MonitorHeart sx={{ fontSize: 38, color: "#fbbf24" }} />
-
+        <CardContent>
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="center"
+            flexWrap="wrap"
+            gap={2}
+          >
             <Box>
-              <Typography variant="h6" fontWeight="bold">
-                Infrastructure Overview
+              <Typography color="gray" variant="body2">
+                Overall System Status
               </Typography>
 
-              <Typography color="#fbbf24" variant="body2">
-                Waiting for backend health monitoring
+              <Typography variant="h4" fontWeight={700} mt={1}>
+                {overallStatus}
+              </Typography>
+
+              <Typography color="gray" variant="body2" mt={1}>
+                {connectedCount} of {services.length} services verified as connected.
               </Typography>
             </Box>
-          </Box>
 
-          <Divider sx={{ borderColor: "#334155", my: 2 }} />
+            {loading ? (
+              <CircularProgress />
+            ) : (
+              <Chip
+                label={overallStatus}
+                color={
+                  overallStatus === "HEALTHY"
+                    ? "success"
+                    : overallStatus === "ERROR"
+                      ? "error"
+                      : "warning"
+                }
+              />
+            )}
+          </Stack>
 
-          <Typography color="#94a3b8" variant="body2">
-            Last checked: {lastChecked}
-          </Typography>
+          {lastChecked && (
+            <Typography color="gray" variant="caption" display="block" mt={2}>
+              Last checked: {lastChecked.toLocaleString()}
+            </Typography>
+          )}
         </CardContent>
       </Card>
 
-      {/* Service Cards */}
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          {error}
+        </Alert>
+      )}
+
       <Grid container spacing={2}>
-        {services.map((service) => (
-          <Grid item xs={12} sm={6} md={4} key={service.name}>
-            <Card sx={{ ...panelStyle, height: "100%" }}>
-              <CardContent sx={{ p: 3 }}>
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    mb: 2,
-                  }}
-                >
-                  <Box sx={{ color: "#38bdf8", fontSize: 30 }}>
-                    {service.icon}
-                  </Box>
+        {services.map((service) => {
+          const color = getStatus(service.status);
 
-                  <Chip
-                    label={service.status}
-                    size="small"
-                    color="warning"
+          return (
+            <Grid item xs={12} sm={6} md={4} key={service.name}>
+              <Card sx={{ ...panelStyle, height: "100%" }}>
+                <CardContent>
+                  <Stack
+                    direction="row"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    mb={2}
+                  >
+                    <Box sx={{ color: "#90caf9", fontSize: 30 }}>
+                      {service.icon}
+                    </Box>
+
+                    {color === "success" ? (
+                      <CheckCircle color="success" />
+                    ) : color === "error" ? (
+                      <ErrorIcon color="error" />
+                    ) : (
+                      <Chip label={service.status} color="warning" size="small" />
+                    )}
+                  </Stack>
+
+                  <Typography variant="h6" fontWeight={600}>
+                    {service.name}
+                  </Typography>
+
+                  <Typography color="gray" variant="body2" mt={0.5}>
+                    {service.description}
+                  </Typography>
+
+                  <Divider
+                    sx={{
+                      my: 2,
+                      borderColor: "rgba(255,255,255,0.1)",
+                    }}
                   />
-                </Box>
 
-                <Typography fontWeight="bold" variant="h6">
-                  {service.name}
-                </Typography>
-
-                <Typography
-                  color="#94a3b8"
-                  variant="body2"
-                  sx={{ mt: 0.5 }}
-                >
-                  {service.description}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-        ))}
+                  <Chip label={service.status} color={color} size="small" />
+                </CardContent>
+              </Card>
+            </Grid>
+          );
+        })}
       </Grid>
 
-      {/* Monitoring Note */}
-      <Card sx={{ ...panelStyle, mt: 3 }}>
-        <CardContent>
-          <Typography fontWeight="bold">
-            Monitoring Information
-          </Typography>
-
-          <Typography color="#94a3b8" variant="body2" sx={{ mt: 1 }}>
-            Service statuses are placeholders. Live health checks,
-            container metrics and connection monitoring will be
-            available after backend API integration.
-          </Typography>
-        </CardContent>
-      </Card>
+      <Typography color="gray" variant="caption" display="block" mt={3}>
+        Kafka and Debezium are marked NOT VERIFIED because their live
+        connectivity has not yet been confirmed.
+      </Typography>
     </Box>
   );
 }

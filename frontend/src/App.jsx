@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useState, useEffect } from "react";
 
 import Dashboard from "./pages/Dashboard";
 import MigrationEditor from "./pages/MigrationEditor";
@@ -12,6 +13,8 @@ import MigrationSimulator from "./pages/MigrationSimulator";
 import MigrationSafety from "./pages/MigrationSafety";
 import SystemHealth from "./pages/SystemHealth";
 import MigrationAnalytics from "./pages/MigrationAnalytics";
+
+import { checkBackendHealth, getEnvironmentStatus } from "./services/api";
 
 import {
   AppBar,
@@ -59,6 +62,45 @@ const theme = createTheme({
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
+  const [backendStatus, setBackendStatus] = useState("checking");
+
+  useEffect(() => {
+  const timer = setTimeout(async () => {
+    try {
+      await checkBackendHealth();
+      setBackendStatus("online");
+    } catch {
+      try {
+        await getEnvironmentStatus();
+        setBackendStatus("online");
+      } catch {
+        setBackendStatus("offline");
+      }
+    }
+  }, 0);
+
+  return () => clearTimeout(timer);
+}, []);
+
+  const statusConfig = {
+    checking: {
+      label: "Checking Backend",
+      color: "#fbbf24",
+      background: "#302718",
+    },
+    online: {
+      label: "Sandbox Online",
+      color: "#4ade80",
+      background: "#153322",
+    },
+    offline: {
+      label: "Sandbox Offline",
+      color: "#f87171",
+      background: "#3b2025",
+    },
+  };
+
+  const currentStatus = statusConfig[backendStatus];
 
   const menuItems = [
     { name: "Dashboard", icon: <DashboardIcon /> },
@@ -140,8 +182,16 @@ function App() {
 
             <Chip
               icon={<Cloud />}
-              label="Sandbox Offline"
-              sx={{ color: "#fbbf24", bgcolor: "#302718" }}
+              label={currentStatus.label}
+              sx={{
+                color: currentStatus.color,
+                bgcolor: currentStatus.background,
+                fontWeight: 700,
+                border: `1px solid ${currentStatus.color}40`,
+                "& .MuiChip-icon": {
+                  color: currentStatus.color,
+                },
+              }}
             />
           </Toolbar>
         </AppBar>

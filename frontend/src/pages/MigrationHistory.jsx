@@ -1,11 +1,12 @@
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   Box,
   Card,
   CardContent,
   Typography,
+  Divider,
   Chip,
   TextField,
   MenuItem,
@@ -17,422 +18,486 @@ import {
   TableHead,
   TableRow,
   Paper,
+  CircularProgress,
+  Alert,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Grid,
 } from "@mui/material";
 
-const migrations = [
-  {
-    id: "MIG-001",
-    name: "Create Users Table",
-    operation: "CREATE TABLE",
-    date: "2026-12-01",
-    duration: "2.4 sec",
-    status: "Success",
-    sql: "CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(100));",
-    error: "",
-  },
-  {
-    id: "MIG-002",
-    name: "Add Email Column",
-    operation: "ALTER TABLE",
-    date: "2026-12-01",
-    duration: "1.8 sec",
-    status: "Success",
-    sql: "ALTER TABLE users ADD COLUMN email VARCHAR(150);",
-    error: "",
-  },
-  {
-    id: "MIG-003",
-    name: "Add Unique Constraint",
-    operation: "ALTER TABLE",
-    date: "2026-11-30",
-    duration: "3.2 sec",
-    status: "Failed",
-    sql: "ALTER TABLE users ADD CONSTRAINT unique_email UNIQUE(email);",
-    error: "Duplicate email values found in the users table.",
-  },
-  {
-    id: "MIG-004",
-    name: "Create Orders Table",
-    operation: "CREATE TABLE",
-    date: "2026-11-29",
-    duration: "2.1 sec",
-    status: "Success",
-    sql: "CREATE TABLE orders (id INT PRIMARY KEY, user_id INT);",
-    error: "",
-  },
-  {
-    id: "MIG-005",
-    name: "Add Index to Users",
-    operation: "CREATE INDEX",
-    date: "2026-11-28",
-    duration: "1.5 sec",
-    status: "Failed",
-    sql: "CREATE INDEX idx_users_email ON users(email);",
-    error: "Index creation failed during schema validation.",
-  },
-];
+import {
+  History,
+  Search,
+  Refresh,
+  Visibility,
+  CheckCircle,
+  Error as ErrorIcon,
+  PendingActions,
+  Close,
+} from "@mui/icons-material";
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8081";
 
 const panelStyle = {
-  background: "linear-gradient(145deg, #19263a, #111c2e)",
-  color: "white",
-  border: "1px solid #293b55",
+  background: "linear-gradient(145deg, #19263a, #101a2b)",
+  border: "1px solid rgba(255,255,255,0.08)",
   borderRadius: 3,
-  boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
+  color: "#fff",
 };
 
-function MigrationHistory() {
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [selectedMigration, setSelectedMigration] = useState(null);
+const formatDate = (value) => {
+  if (!value) return "—";
 
-  const successfulCount = migrations.filter(
-    (item) => item.status === "Success"
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return date.toLocaleString();
+};
+
+const formatDuration = (duration) => {
+  if (duration === null || duration === undefined) return "—";
+
+  return duration < 1000
+    ? `${duration} ms`
+    : `${(duration / 1000).toFixed(2)} s`;
+};
+
+const getStatusColor = (status) => {
+  switch ((status || "").toUpperCase()) {
+    case "COMPLETED":
+    case "SUCCESS":
+      return "success";
+    case "FAILED":
+      return "error";
+    case "RUNNING":
+      return "info";
+    case "PENDING":
+      return "warning";
+    default:
+      return "default";
+  }
+};
+
+export default function MigrationHistory() {
+  const [migrations, setMigrations] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [selectedMigration, setSelectedMigration] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const fetchMigrations = async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/migrations`);
+
+      if (!response.ok) {
+        throw new Error(`Failed to load migrations (${response.status})`);
+      }
+
+      const data = await response.json();
+
+      setMigrations(Array.isArray(data) ? data : data.content || []);
+    } catch (err) {
+      setError(err.message || "Unable to load migration history.");
+      setMigrations([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+  const timer = setTimeout(() => {
+    fetchMigrations();
+  }, 0);
+
+  return () => clearTimeout(timer);
+}, []);
+  const filteredMigrations = useMemo(() => {
+    return migrations.filter((migration) => {
+      const name = migration.migrationName || "";
+      const sql = migration.sqlQuery || "";
+      const status = (migration.status || "").toUpperCase();
+
+      const matchesSearch =
+        name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        sql.toLowerCase().includes(searchTerm.toLowerCase());
+
+      const matchesStatus =
+        statusFilter === "ALL" || status === statusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [migrations, searchTerm, statusFilter]);
+
+  const completedCount = migrations.filter(
+    (item) => item.status?.toUpperCase() === "COMPLETED"
   ).length;
 
   const failedCount = migrations.filter(
-    (item) => item.status === "Failed"
+    (item) => item.status?.toUpperCase() === "FAILED"
   ).length;
 
-  const filteredMigrations = migrations.filter((item) => {
-    const matchesSearch =
-      item.id.toLowerCase().includes(search.toLowerCase()) ||
-      item.name.toLowerCase().includes(search.toLowerCase()) ||
-      item.operation.toLowerCase().includes(search.toLowerCase());
+  const pendingCount = migrations.filter(
+    (item) => item.status?.toUpperCase() === "PENDING"
+  ).length;
 
-    const matchesStatus =
-      statusFilter === "All" || item.status === statusFilter;
-
-    return matchesSearch && matchesStatus;
-  });
-
-  const getStatusColor = (status) => {
-    if (status === "Success") return "success";
-    if (status === "Failed") return "error";
-    return "warning";
-  };
+  const summaryCards = [
+    {
+      title: "Total Migrations",
+      value: migrations.length,
+      icon: <History />,
+      color: "#64b5f6",
+    },
+    {
+      title: "Completed",
+      value: completedCount,
+      icon: <CheckCircle />,
+      color: "#66bb6a",
+    },
+    {
+      title: "Failed",
+      value: failedCount,
+      icon: <ErrorIcon />,
+      color: "#ef5350",
+    },
+    {
+      title: "Pending",
+      value: pendingCount,
+      icon: <PendingActions />,
+      color: "#ffb74d",
+    },
+  ];
 
   return (
-    <Box sx={{ width: "100%", minWidth: 0 }}>
-      {/* Page Heading */}
-      <Box sx={{ mb: 3 }}>
-        <Typography
-          variant="h4"
-          fontWeight="bold"
-          sx={{
-            fontSize: { xs: "1.7rem", md: "2rem" },
-            letterSpacing: "-0.8px",
-            background: "linear-gradient(90deg, #ffffff, #93c5fd)",
-            backgroundClip: "text",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
-          }}
-        >
-          Migration History
-        </Typography>
-
-        <Typography color="#94a3b8" sx={{ mt: 0.5 }}>
-          Track, search, and review your previous database migrations.
-        </Typography>
-      </Box>
-
-      {/* Summary Cards */}
+    <Box sx={{ p: { xs: 2, md: 3 }, color: "#fff" }}>
       <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: {
-            xs: "1fr",
-            sm: "repeat(3, minmax(0, 1fr))",
-          },
-          gap: 2,
-          mb: 3,
-        }}
+        display="flex"
+        justifyContent="space-between"
+        alignItems="center"
+        flexWrap="wrap"
+        gap={2}
+        mb={3}
       >
-        <Card sx={panelStyle}>
-          <CardContent>
-            <Typography color="#94a3b8" variant="body2">
-              TOTAL MIGRATIONS
-            </Typography>
-            <Typography variant="h4" fontWeight="bold" sx={{ mt: 1 }}>
-              {migrations.length}
-            </Typography>
-          </CardContent>
-        </Card>
+        <Box>
+          <Typography variant="h4" fontWeight={700}>
+            Migration History
+          </Typography>
+          <Typography color="gray" mt={0.5}>
+            View and track actual database migration records.
+          </Typography>
+        </Box>
 
-        <Card sx={panelStyle}>
-          <CardContent>
-            <Typography color="#4ade80" variant="body2">
-              SUCCESSFUL MIGRATIONS
-            </Typography>
-            <Typography variant="h4" fontWeight="bold" sx={{ mt: 1 }}>
-              {successfulCount}
-            </Typography>
-          </CardContent>
-        </Card>
-
-        <Card sx={panelStyle}>
-          <CardContent>
-            <Typography color="#f87171" variant="body2">
-              FAILED MIGRATIONS
-            </Typography>
-            <Typography variant="h4" fontWeight="bold" sx={{ mt: 1 }}>
-              {failedCount}
-            </Typography>
-          </CardContent>
-        </Card>
+        <Button
+          variant="outlined"
+          startIcon={<Refresh />}
+          onClick={fetchMigrations}
+          disabled={loading}
+          sx={{ color: "#90caf9", borderColor: "#90caf9" }}
+        >
+          Refresh
+        </Button>
       </Box>
 
-      {/* Search and Filter */}
-      <Card sx={{ ...panelStyle, mb: 3 }}>
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          {error}
+        </Alert>
+      )}
+
+      <Grid container spacing={2} mb={3}>
+        {summaryCards.map((card) => (
+          <Grid item xs={12} sm={6} md={3} key={card.title}>
+            <Card sx={panelStyle}>
+              <CardContent>
+                <Box display="flex" justifyContent="space-between">
+                  <Box>
+                    <Typography color="gray" variant="body2">
+                      {card.title}
+                    </Typography>
+                    <Typography variant="h4" fontWeight={700} mt={1}>
+                      {card.value}
+                    </Typography>
+                  </Box>
+
+                  <Box sx={{ color: card.color, fontSize: 32 }}>
+                    {card.icon}
+                  </Box>
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+        ))}
+      </Grid>
+
+      <Card sx={panelStyle}>
         <CardContent>
-          <Typography variant="h6" fontWeight="bold" sx={{ mb: 2 }}>
+          <Typography variant="h6" fontWeight={600} mb={2}>
             Migration Records
           </Typography>
 
           <Box
-            sx={{
-              display: "flex",
-              gap: 2,
-              flexWrap: "wrap",
-            }}
+            display="flex"
+            gap={2}
+            flexWrap="wrap"
+            mb={3}
           >
             <TextField
+              placeholder="Search migration name or SQL..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
               size="small"
-              placeholder="Search by ID, name or operation..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
               sx={{
+                minWidth: 240,
                 flex: 1,
-                minWidth: { xs: "100%", sm: 250 },
-                "& .MuiOutlinedInput-root": {
-                  color: "white",
-                  "& fieldset": { borderColor: "#475569" },
-                  "&:hover fieldset": { borderColor: "#38bdf8" },
+                "& .MuiInputBase-root": { color: "#fff" },
+                "& .MuiOutlinedInput-notchedOutline": {
+                  borderColor: "rgba(255,255,255,0.2)",
                 },
+              }}
+              InputProps={{
+                startAdornment: (
+                  <Search sx={{ mr: 1, color: "gray" }} />
+                ),
               }}
             />
 
             <TextField
               select
               size="small"
-              label="Filter by status"
+              label="Filter Status"
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={(e) => setStatusFilter(e.target.value)}
               sx={{
-                minWidth: 180,
-                "& .MuiInputLabel-root": { color: "#94a3b8" },
-                "& .MuiOutlinedInput-root": {
-                  color: "white",
-                  "& fieldset": { borderColor: "#475569" },
+                minWidth: 160,
+                "& .MuiInputBase-root": { color: "#fff" },
+                "& .MuiInputLabel-root": { color: "gray" },
+                "& .MuiOutlinedInput-notchedOutline": {
+                  borderColor: "rgba(255,255,255,0.2)",
                 },
-                "& .MuiSvgIcon-root": { color: "#94a3b8" },
               }}
             >
-              <MenuItem value="All">All Statuses</MenuItem>
-              <MenuItem value="Success">Success</MenuItem>
-              <MenuItem value="Failed">Failed</MenuItem>
+              <MenuItem value="ALL">All Statuses</MenuItem>
+              <MenuItem value="COMPLETED">Completed</MenuItem>
+              <MenuItem value="FAILED">Failed</MenuItem>
+              <MenuItem value="RUNNING">Running</MenuItem>
+              <MenuItem value="PENDING">Pending</MenuItem>
             </TextField>
           </Box>
+
+          <Divider sx={{ borderColor: "rgba(255,255,255,0.1)", mb: 2 }} />
+
+          {loading ? (
+            <Box display="flex" justifyContent="center" py={5}>
+              <CircularProgress />
+            </Box>
+          ) : (
+            <TableContainer
+              component={Paper}
+              sx={{ background: "transparent", boxShadow: "none" }}
+            >
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    {[
+                      "ID",
+                      "Migration Name",
+                      "Status",
+                      "Created At",
+                      "Duration",
+                      "Action",
+                    ].map((heading) => (
+                      <TableCell
+                        key={heading}
+                        sx={{ color: "#90caf9", fontWeight: 700 }}
+                      >
+                        {heading}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+
+                <TableBody>
+                  {filteredMigrations.map((migration) => (
+                    <TableRow key={migration.id}>
+                      <TableCell sx={{ color: "#fff" }}>
+                        {migration.id}
+                      </TableCell>
+
+                      <TableCell sx={{ color: "#fff" }}>
+                        {migration.migrationName || "Untitled Migration"}
+                      </TableCell>
+
+                      <TableCell>
+                        <Chip
+                          label={migration.status || "UNKNOWN"}
+                          color={getStatusColor(migration.status)}
+                          size="small"
+                        />
+                      </TableCell>
+
+                      <TableCell sx={{ color: "#ccc" }}>
+                        {formatDate(migration.createdAt)}
+                      </TableCell>
+
+                      <TableCell sx={{ color: "#ccc" }}>
+                        {formatDuration(migration.durationMs)}
+                      </TableCell>
+
+                      <TableCell>
+                        <Button
+                          size="small"
+                          startIcon={<Visibility />}
+                          onClick={() => setSelectedMigration(migration)}
+                          sx={{ color: "#90caf9" }}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+
+                  {filteredMigrations.length === 0 && (
+                    <TableRow>
+                      <TableCell
+                        colSpan={6}
+                        align="center"
+                        sx={{ color: "gray", py: 4 }}
+                      >
+                        {migrations.length === 0
+                          ? "No migration records available yet."
+                          : "No migrations match your search."}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
         </CardContent>
       </Card>
 
-      {/* Migration Table */}
-      <TableContainer
-        component={Paper}
-        sx={{
-          ...panelStyle,
-          overflowX: "auto",
-        }}
+      <Dialog
+        open={Boolean(selectedMigration)}
+        onClose={() => setSelectedMigration(null)}
+        fullWidth
+        maxWidth="md"
+        PaperProps={{ sx: panelStyle }}
       >
-        <Table sx={{ minWidth: 750 }}>
-          <TableHead>
-            <TableRow sx={{ background: "#22334a" }}>
-              {[
-                "Migration ID",
-                "Migration Name",
-                "Operation",
-                "Date",
-                "Duration",
-                "Status",
-                "Action",
-              ].map((heading) => (
-                <TableCell
-                  key={heading}
-                  sx={{ color: "#cbd5e1", fontWeight: "bold" }}
-                >
-                  {heading}
-                </TableCell>
-              ))}
-            </TableRow>
-          </TableHead>
-
-          <TableBody>
-            {filteredMigrations.map((migration) => (
-              <TableRow
-                key={migration.id}
-                hover
-                sx={{
-                  "&:hover": { background: "#22334a !important" },
-                }}
-              >
-                <TableCell sx={{ color: "#38bdf8" }}>
-                  {migration.id}
-                </TableCell>
-
-                <TableCell sx={{ color: "white" }}>
-                  {migration.name}
-                </TableCell>
-
-                <TableCell sx={{ color: "#94a3b8" }}>
-                  {migration.operation}
-                </TableCell>
-
-                <TableCell sx={{ color: "#94a3b8" }}>
-                  {migration.date}
-                </TableCell>
-
-                <TableCell sx={{ color: "#94a3b8" }}>
-                  {migration.duration}
-                </TableCell>
-
-                <TableCell>
-                  <Chip
-                    label={migration.status}
-                    color={getStatusColor(migration.status)}
-                    size="small"
-                  />
-                </TableCell>
-
-                <TableCell>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    onClick={() => setSelectedMigration(migration)}
-                    sx={{
-                      color: "#38bdf8",
-                      borderColor: "#38bdf8",
-                      textTransform: "none",
-                    }}
-                  >
-                    View Details
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-
-            {filteredMigrations.length === 0 && (
-              <TableRow>
-                <TableCell
-                  colSpan={7}
-                  align="center"
-                  sx={{ color: "#94a3b8", py: 4 }}
-                >
-                  No migration records found.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
-
-      {/* Selected Migration Details */}
-      {selectedMigration && (
-        <Card sx={{ ...panelStyle, mt: 3 }}>
-          <CardContent>
-            <Box
-              sx={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: 2,
-                mb: 2,
-              }}
+        {selectedMigration && (
+          <>
+            <DialogTitle
+              display="flex"
+              justifyContent="space-between"
+              alignItems="center"
             >
-              <Typography variant="h6" fontWeight="bold">
-                Migration Details
+              Migration Details
+              <Button
+                onClick={() => setSelectedMigration(null)}
+                sx={{ minWidth: 0, color: "#fff" }}
+              >
+                <Close />
+              </Button>
+            </DialogTitle>
+
+            <DialogContent dividers>
+              <Typography color="gray" variant="body2">
+                Migration ID
+              </Typography>
+              <Typography mb={2}>{selectedMigration.id}</Typography>
+
+              <Typography color="gray" variant="body2">
+                Migration Name
+              </Typography>
+              <Typography mb={2}>
+                {selectedMigration.migrationName || "Untitled Migration"}
               </Typography>
 
+              <Typography color="gray" variant="body2">
+                Status
+              </Typography>
+              <Box mb={2} mt={0.5}>
+                <Chip
+                  label={selectedMigration.status || "UNKNOWN"}
+                  color={getStatusColor(selectedMigration.status)}
+                />
+              </Box>
+
+              <Typography color="gray" variant="body2">
+                Created At
+              </Typography>
+              <Typography mb={2}>
+                {formatDate(selectedMigration.createdAt)}
+              </Typography>
+
+              <Typography color="gray" variant="body2">
+                Started At
+              </Typography>
+              <Typography mb={2}>
+                {formatDate(selectedMigration.startedAt)}
+              </Typography>
+
+              <Typography color="gray" variant="body2">
+                Completed At
+              </Typography>
+              <Typography mb={2}>
+                {formatDate(selectedMigration.completedAt)}
+              </Typography>
+
+              <Typography color="gray" variant="body2">
+                Execution Duration
+              </Typography>
+              <Typography mb={2}>
+                {formatDuration(selectedMigration.durationMs)}
+              </Typography>
+
+              <Typography color="gray" variant="body2">
+                SQL Query
+              </Typography>
+              <Paper
+                sx={{
+                  p: 2,
+                  mt: 1,
+                  mb: 2,
+                  background: "#0b1422",
+                  color: "#90caf9",
+                  overflowX: "auto",
+                }}
+              >
+                <pre style={{ whiteSpace: "pre-wrap", margin: 0 }}>
+                  {selectedMigration.sqlQuery || "No SQL query recorded."}
+                </pre>
+              </Paper>
+
+              {selectedMigration.errorMessage && (
+                <>
+                  <Typography color="error" variant="body2">
+                    Execution Error
+                  </Typography>
+                  <Alert severity="error" sx={{ mt: 1 }}>
+                    {selectedMigration.errorMessage}
+                  </Alert>
+                </>
+              )}
+            </DialogContent>
+
+            <DialogActions>
               <Button
-                size="small"
                 onClick={() => setSelectedMigration(null)}
-                sx={{ color: "#94a3b8" }}
+                sx={{ color: "#90caf9" }}
               >
                 Close
               </Button>
-            </Box>
-
-            <Typography color="#38bdf8" fontWeight="bold">
-              {selectedMigration.id} — {selectedMigration.name}
-            </Typography>
-
-            <Typography color="#94a3b8" variant="body2" sx={{ mt: 1 }}>
-              Operation: {selectedMigration.operation}
-            </Typography>
-
-            <Typography color="#94a3b8" variant="body2">
-              Execution time: {selectedMigration.duration}
-            </Typography>
-
-            <Typography color="#94a3b8" variant="body2" sx={{ mt: 2, mb: 1 }}>
-              SQL Statement
-            </Typography>
-
-            <Box
-              sx={{
-                background: "#0b1423",
-                border: "1px solid #293b55",
-                borderRadius: 2,
-                p: 2,
-                overflowX: "auto",
-              }}
-            >
-              <Typography
-                component="pre"
-                sx={{
-                  color: "#7dd3fc",
-                  fontSize: 13,
-                  whiteSpace: "pre-wrap",
-                  overflowWrap: "anywhere",
-                  m: 0,
-                }}
-              >
-                {selectedMigration.sql}
-              </Typography>
-            </Box>
-
-            {selectedMigration.status === "Failed" && (
-              <Box
-                sx={{
-                  mt: 2,
-                  p: 2,
-                  background: "rgba(239,68,68,0.08)",
-                  border: "1px solid #7f1d1d",
-                  borderRadius: 2,
-                }}
-              >
-                <Typography color="#f87171" fontWeight="bold">
-                  Error Details
-                </Typography>
-
-                <Typography color="#fca5a5" variant="body2" sx={{ mt: 1 }}>
-                  {selectedMigration.error}
-                </Typography>
-              </Box>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      <Typography
-        variant="caption"
-        color="#64748b"
-        sx={{ display: "block", mt: 2 }}
-      >
-        Showing sample migration records. Actual history will be loaded from
-        the backend after API integration.
-      </Typography>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
     </Box>
   );
 }
-
-export default MigrationHistory;

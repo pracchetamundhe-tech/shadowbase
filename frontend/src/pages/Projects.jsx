@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   Box,
@@ -18,6 +18,9 @@ import {
   Storage,
 } from "@mui/icons-material";
 
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8081";
+
 const panelStyle = {
   background: "linear-gradient(145deg, #19263a, #111c2e)",
   color: "white",
@@ -26,37 +29,85 @@ const panelStyle = {
 };
 
 function Projects() {
-  const [projects, setProjects] = useState([
-    {
-      id: 1,
-      name: "ShadowBase",
-      description: "Zero-downtime database schema migration sandbox.",
-      database: "MySQL",
-      status: "In Development",
-    },
-  ]);
+  const [projects, setProjects] = useState([]);
 
   const [showForm, setShowForm] = useState(false);
   const [projectName, setProjectName] = useState("");
   const [description, setDescription] = useState("");
 
-  const addProject = () => {
-    if (!projectName.trim()) return;
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-    setProjects((previous) => [
-      ...previous,
-      {
-        id: Date.now(),
+  const fetchProjects = useCallback(async () => {
+    try {
+      setError("");
+
+      const response = await fetch(`${API_BASE_URL}/api/projects`);
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch projects.");
+      }
+
+      const data = await response.json();
+      setProjects(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setError(err.message || "Unable to load projects.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchProjects();
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [fetchProjects]);
+
+  const addProject = async () => {
+    if (!projectName.trim()) {
+      setError("Project name is required.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError("");
+
+      const newProject = {
         name: projectName.trim(),
         description: description.trim() || "No description added.",
         database: "MySQL",
-        status: "New",
-      },
-    ]);
+        status: "In Development",
+      };
 
-    setProjectName("");
-    setDescription("");
-    setShowForm(false);
+      const response = await fetch(`${API_BASE_URL}/api/projects`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(newProject),
+      });
+
+      if (!response.ok) {
+        const message = await response.text();
+        throw new Error(message || "Failed to create project.");
+      }
+
+      const createdProject = await response.json();
+
+      setProjects((previous) => [...previous, createdProject]);
+
+      setProjectName("");
+      setDescription("");
+      setShowForm(false);
+    } catch (err) {
+      setError(err.message || "Unable to create project.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -90,6 +141,12 @@ function Projects() {
         </Button>
       </Box>
 
+      {error && (
+        <Typography color="error" sx={{ mb: 2 }}>
+          {error}
+        </Typography>
+      )}
+
       {showForm && (
         <Card sx={{ ...panelStyle, mb: 3 }}>
           <CardContent>
@@ -119,12 +176,18 @@ function Projects() {
             />
 
             <Box sx={{ display: "flex", gap: 1 }}>
-              <Button variant="contained" onClick={addProject}>
-                Create Project
+              <Button
+                variant="contained"
+                onClick={addProject}
+                disabled={saving}
+              >
+                {saving ? "Creating..." : "Create Project"}
               </Button>
+
               <Button
                 onClick={() => setShowForm(false)}
                 sx={{ color: "#94a3b8" }}
+                disabled={saving}
               >
                 Cancel
               </Button>
@@ -133,52 +196,67 @@ function Projects() {
         </Card>
       )}
 
-      <Grid container spacing={2}>
-        {projects.map((project) => (
-          <Grid item xs={12} md={6} lg={4} key={project.id}>
-            <Card sx={{ ...panelStyle, height: "100%" }}>
-              <CardContent sx={{ p: 3 }}>
-                <Box
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 1.5,
-                    mb: 2,
-                  }}
-                >
-                  <FolderOpen sx={{ color: "#38bdf8", fontSize: 30 }} />
-                  <Typography variant="h6" fontWeight="bold">
-                    {project.name}
-                  </Typography>
-                </Box>
-
-                <Typography color="#94a3b8" sx={{ minHeight: 48, mb: 2 }}>
-                  {project.description}
-                </Typography>
-
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
-                  <Storage sx={{ color: "#38bdf8" }} />
-                  <Typography color="white" variant="body2">
-                    {project.database}
-                  </Typography>
-                </Box>
-
-                <Chip
-                  label={project.status}
-                  color="info"
-                  size="small"
-                  variant="outlined"
-                />
-              </CardContent>
-            </Card>
-          </Grid>
-        ))}
-      </Grid>
-
-      {projects.length === 0 && (
+      {loading ? (
         <Typography color="#94a3b8">
-          No projects available. Create your first project.
+          Loading projects...
         </Typography>
+      ) : (
+        <>
+          <Grid container spacing={2}>
+            {projects.map((project) => (
+              <Grid item xs={12} md={6} lg={4} key={project.id}>
+                <Card sx={{ ...panelStyle, height: "100%" }}>
+                  <CardContent sx={{ p: 3 }}>
+                    <Box
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1.5,
+                        mb: 2,
+                      }}
+                    >
+                      <FolderOpen sx={{ color: "#38bdf8", fontSize: 30 }} />
+                      <Typography variant="h6" fontWeight="bold">
+                        {project.name}
+                      </Typography>
+                    </Box>
+
+                    <Typography color="#94a3b8" sx={{ minHeight: 48, mb: 2 }}>
+                      {project.description}
+                    </Typography>
+
+                    <Box
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1,
+                        mb: 2,
+                      }}
+                    >
+                      <Storage sx={{ color: "#38bdf8" }} />
+                      <Typography color="white" variant="body2">
+                        {project.database}
+                      </Typography>
+                    </Box>
+
+                    <Chip
+                      label={project.status}
+                      color="info"
+                      size="small"
+                      variant="outlined"
+                    />
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+
+          {projects.length === 0 && (
+            <Typography color="#94a3b8">
+              No projects available. Create your first project.
+            </Typography>
+          )}
+        </>
       )}
     </Box>
   );

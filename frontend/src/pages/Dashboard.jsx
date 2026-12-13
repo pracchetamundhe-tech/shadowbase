@@ -17,19 +17,15 @@ import {
   CircularProgress,
 } from "@mui/material";
 
-import {
-  Storage,
-  Refresh,
-  Add,
-} from "@mui/icons-material";
+import { Storage, Refresh, Add } from "@mui/icons-material";
 
 import {
   getMigrationStatistics,
   getReplayLogs,
   getMigrationErrors,
   checkBackendHealth,
+  getEnvironmentStatus,
 } from "../services/api";
-
 
 const panelStyle = {
   background: "linear-gradient(145deg, #19263a, #111c2e)",
@@ -61,6 +57,7 @@ function Dashboard() {
   const [migrationStats, setMigrationStats] = useState(null);
   const [replayLogs, setReplayLogs] = useState(null);
   const [migrationErrors, setMigrationErrors] = useState(null);
+  const [environment, setEnvironment] = useState(null);
 
   const [backendOnline, setBackendOnline] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -70,11 +67,13 @@ function Dashboard() {
   const loadDashboardData = useCallback(async () => {
     setLoading(true);
     setApiErrors([]);
+
     const results = await Promise.allSettled([
       getMigrationStatistics(),
       getReplayLogs(),
       getMigrationErrors(),
       checkBackendHealth(),
+      getEnvironmentStatus(),
     ]);
 
     const errors = [];
@@ -100,11 +99,21 @@ function Dashboard() {
       errors.push("Migration errors could not be loaded.");
     }
 
-    if (results[3].status === "fulfilled") {
-      setBackendOnline(true);
-    } else {
-      setBackendOnline(false);
+    // Backend is reachable if either health or environment endpoint responds.
+    const healthReachable = results[3].status === "fulfilled";
+    const environmentReachable = results[4].status === "fulfilled";
+
+    setBackendOnline(healthReachable || environmentReachable);
+
+    if (!healthReachable && !environmentReachable) {
       errors.push("Backend API is not reachable.");
+    }
+
+    if (environmentReachable) {
+      setEnvironment(results[4].value || null);
+    } else {
+      setEnvironment(null);
+      errors.push("Database environment status could not be loaded.");
     }
 
     setApiErrors(errors);
@@ -113,14 +122,13 @@ function Dashboard() {
   }, []);
 
   useEffect(() => {
-  const timer = setTimeout(() => {
-    loadDashboardData();
-  }, 0);
+    const timer = setTimeout(() => {
+      loadDashboardData();
+    }, 0);
 
-  return () => clearTimeout(timer);
-}, [loadDashboardData]);
+    return () => clearTimeout(timer);
+  }, [loadDashboardData]);
 
-  // Replay log metrics
   const normalizedLogs = (replayLogs || []).map((item) => ({
     ...item,
     normalizedStatus: normalizeStatus(item.status),
@@ -141,16 +149,14 @@ function Dashboard() {
       ? ((failedQueries / totalQueries) * 100).toFixed(1)
       : "0.0";
 
-  // Data for Success vs Failure chart
   const successFailureData =
     replayLogs === null
-      ? []
+      ? null
       : [
           { status: "SUCCESS", count: successfulQueries },
           { status: "FAILURE", count: failedQueries },
         ].filter((item) => item.count > 0);
 
-  // Group migration errors by error message
   const errorGroups = (migrationErrors || []).reduce((groups, item) => {
     const message =
       item.error_message ||
@@ -162,14 +168,14 @@ function Dashboard() {
     return groups;
   }, {});
 
-  const errorStatisticsData = Object.entries(errorGroups).map(
-    ([error_message, count]) => ({
-      error_message,
-      count,
-    })
-  );
+  const errorStatisticsData =
+    migrationErrors === null
+      ? null
+      : Object.entries(errorGroups).map(([error_message, count]) => ({
+          error_message,
+          count,
+        }));
 
-  // Group replay logs by hour when timestamps are available
   const activityGroups = (replayLogs || []).reduce((groups, item) => {
     const timestamp =
       item.created_at ||
@@ -204,18 +210,12 @@ function Dashboard() {
   const metrics = [
     {
       title: "Queries Replayed",
-      value:
-        replayLogs === null
-          ? "—"
-          : totalQueries.toLocaleString(),
+      value: replayLogs === null ? "—" : totalQueries.toLocaleString(),
       detail: "Recent replay log records",
     },
     {
       title: "Error Rate",
-      value:
-        replayLogs === null
-          ? "—"
-          : `${errorRate}%`,
+      value: replayLogs === null ? "—" : `${errorRate}%`,
       detail:
         replayLogs === null
           ? "Replay data unavailable"
@@ -224,16 +224,34 @@ function Dashboard() {
     {
       title: "Successful Queries",
       value:
-        replayLogs === null
-          ? "—"
-          : successfulQueries.toLocaleString(),
+        replayLogs === null ? "—" : successfulQueries.toLocaleString(),
       detail: "Successful replay records",
     },
   ];
 
+  const databaseCards = [
+    {
+      title: "PRODUCTION DATABASE",
+      database: environment?.productionDatabase,
+      iconColor: "#38bdf8",
+      description: "Source database environment",
+    },
+    {
+      title: "SHADOW DATABASE",
+      database: environment?.shadowDatabase,
+      iconColor: "#a78bfa",
+      description: "Isolated migration testing environment",
+    },
+  ];
+
+  const getStatusColor = (status) => {
+    if (status === "CONNECTED") return "success";
+    if (status === "DISCONNECTED") return "error";
+    return "warning";
+  };
+
   return (
     <Box sx={{ width: "100%", minWidth: 0 }}>
-      {/* Dashboard Heading */}
       <Box
         sx={{
           display: "flex",
@@ -281,9 +299,6 @@ function Dashboard() {
               borderRadius: 2,
               px: 2.5,
               py: 1,
-              "&:hover": {
-                background: "linear-gradient(90deg, #0369a1, #1d4ed8)",
-              },
             }}
             onClick={() => {
               window.dispatchEvent(
@@ -298,7 +313,7 @@ function Dashboard() {
         </Box>
       </Box>
 
-      {/* Database Environment Cards */}
+      {/* Live database status */}
       <Box
         sx={{
           display: "grid",
@@ -310,76 +325,47 @@ function Dashboard() {
           mb: 3,
         }}
       >
-        <Card sx={{ ...panelStyle, minHeight: 155 }}>
-          <CardContent sx={{ p: 3 }}>
-            <Typography color="#94a3b8" variant="body2" fontWeight={700}>
-              PRODUCTION DATABASE
-            </Typography>
-
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 1.5,
-                mt: 1.5,
-                flexWrap: "wrap",
-              }}
-            >
-              <Storage sx={{ color: "#38bdf8", fontSize: 28 }} />
-
-              <Typography variant="h6" fontWeight={700}>
-                MySQL
+        {databaseCards.map((item) => (
+          <Card key={item.title} sx={{ ...panelStyle, minHeight: 155 }}>
+            <CardContent sx={{ p: 3 }}>
+              <Typography color="#94a3b8" variant="body2" fontWeight={700}>
+                {item.title}
               </Typography>
 
-              <Chip label="Not verified" size="small" color="warning" />
-            </Box>
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1.5,
+                  mt: 1.5,
+                  flexWrap: "wrap",
+                }}
+              >
+                <Storage sx={{ color: item.iconColor, fontSize: 28 }} />
 
-            <Typography
-              variant="caption"
-              color="#64748b"
-              sx={{ display: "block", mt: 3 }}
-            >
-              Source database environment
-            </Typography>
-          </CardContent>
-        </Card>
+                <Typography variant="h6" fontWeight={700}>
+                  MySQL
+                </Typography>
 
-        <Card sx={{ ...panelStyle, minHeight: 155 }}>
-          <CardContent sx={{ p: 3 }}>
-            <Typography color="#94a3b8" variant="body2" fontWeight={700}>
-              SHADOW DATABASE
-            </Typography>
+                <Chip
+                  label={item.database?.status || "NOT CHECKED"}
+                  size="small"
+                  color={getStatusColor(item.database?.status)}
+                />
+              </Box>
 
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 1.5,
-                mt: 1.5,
-                flexWrap: "wrap",
-              }}
-            >
-              <Storage sx={{ color: "#a78bfa", fontSize: 28 }} />
-
-              <Typography variant="h6" fontWeight={700}>
-                MySQL Sandbox
+              <Typography
+                variant="caption"
+                color="#64748b"
+                sx={{ display: "block", mt: 3 }}
+              >
+                {item.description}
               </Typography>
-
-              <Chip label="Not verified" size="small" color="warning" />
-            </Box>
-
-            <Typography
-              variant="caption"
-              color="#64748b"
-              sx={{ display: "block", mt: 3 }}
-            >
-              Isolated migration testing environment
-            </Typography>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        ))}
       </Box>
 
-      {/* Performance Metrics Heading */}
       <Box
         sx={{
           display: "flex",
@@ -412,7 +398,6 @@ function Dashboard() {
         </Button>
       </Box>
 
-      {/* API Errors */}
       {apiErrors.length > 0 && (
         <Card sx={{ ...panelStyle, mb: 2, borderColor: "#b45309" }}>
           <CardContent>
@@ -429,7 +414,6 @@ function Dashboard() {
         </Card>
       )}
 
-      {/* Performance Metric Cards */}
       <Box
         sx={{
           display: "grid",
@@ -443,28 +427,18 @@ function Dashboard() {
         }}
       >
         {metrics.map((metric, index) => (
-          <Card
-            key={metric.title}
-            sx={{
-              ...panelStyle,
-              transition: "all 0.3s ease",
-              "&:hover": {
-                borderColor: "#38bdf8",
-                transform: "translateY(-4px)",
-              },
-            }}
-          >
+          <Card key={metric.title} sx={panelStyle}>
             <CardContent sx={{ p: 2.5 }}>
               <Chip
                 label={replayLogs === null ? "API UNAVAILABLE" : "BACKEND DATA"}
                 size="small"
                 sx={{
                   mb: 1.5,
-                  bgcolor: replayLogs === null
-                    ? "rgba(248,113,113,0.12)"
-                    : "rgba(74,222,128,0.12)",
+                  bgcolor:
+                    replayLogs === null
+                      ? "rgba(248,113,113,0.12)"
+                      : "rgba(74,222,128,0.12)",
                   color: replayLogs === null ? "#f87171" : "#4ade80",
-                  border: "1px solid rgba(74,222,128,0.3)",
                   fontSize: "0.65rem",
                   fontWeight: 700,
                 }}
@@ -504,7 +478,6 @@ function Dashboard() {
         ))}
       </Box>
 
-      {/* Migration Statistics */}
       <Card sx={{ ...panelStyle, mb: 3 }}>
         <CardContent sx={{ p: 2.5 }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 1, mb: 2 }}>
@@ -540,7 +513,7 @@ function Dashboard() {
                     ? "..."
                     : migrationStats === null
                       ? "—"
-                      : Number(migrationStats[status] || 0)}
+                      : Number(migrationStats[status] ?? 0)}
                 </Typography>
               </Box>
             ))}
@@ -548,7 +521,6 @@ function Dashboard() {
         </CardContent>
       </Card>
 
-      {/* Dashboard Charts */}
       <Box
         sx={{
           display: "grid",
@@ -563,14 +535,14 @@ function Dashboard() {
       >
         <Box sx={{ minWidth: 0 }}>
           <QueryActivityChart
-  data={replayLogs === null ? null : queryActivityData}
-/>
+            data={replayLogs === null ? null : queryActivityData}
+          />
         </Box>
 
         <Box sx={{ minWidth: 0 }}>
           <ErrorRateChart
-  data={replayLogs === null ? null : successFailureData}
-/>
+            data={replayLogs === null ? null : successFailureData}
+          />
         </Box>
 
         <Box sx={{ minWidth: 0 }}>
@@ -582,7 +554,6 @@ function Dashboard() {
         </Box>
       </Box>
 
-      {/* System Health */}
       <Box sx={{ width: "100%", mb: 3 }}>
         <SystemHealthPanel backendOnline={backendOnline} />
       </Box>
