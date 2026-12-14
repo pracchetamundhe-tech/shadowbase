@@ -27,9 +27,7 @@ import {
   Storage,
 } from "@mui/icons-material";
 
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8081"
-).replace(/\/$/, "");
+import { getMigrations, apiRequest } from "../services/api";
 
 const panelStyle = {
   background: "linear-gradient(145deg, #19263a, #111827)",
@@ -54,23 +52,23 @@ export default function SchemaDiffViewer() {
     setError("");
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/migrations`);
+      const data = await getMigrations();
 
-      if (!response.ok) {
-        throw new Error("Unable to load saved migrations.");
-      }
+      const records = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.content)
+          ? data.content
+          : [];
 
-      const data = await response.json();
+      setMigrations(records);
 
-      setMigrations(data);
-
-      if (data.length > 0) {
+      if (records.length > 0) {
         setSelectedMigrationId((previous) => {
-          const exists = data.some(
+          const exists = records.some(
             (migration) => String(migration.id) === String(previous)
           );
 
-          return exists ? previous : String(data[0].id);
+          return exists ? previous : String(records[0].id);
         });
       } else {
         setSelectedMigrationId("");
@@ -104,18 +102,10 @@ export default function SchemaDiffViewer() {
     setCompared(false);
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/migrations/${selectedMigrationId}/safety-check`,
-        {
-          method: "POST",
-        }
+      const data = await apiRequest(
+        `/api/migrations/${encodeURIComponent(selectedMigrationId)}/safety-check`,
+        { method: "POST" }
       );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Schema comparison failed.");
-      }
 
       const schemaCheck = (data.checks || []).find(
         (check) => check.name === "Schema Compatibility"
@@ -273,7 +263,13 @@ export default function SchemaDiffViewer() {
             </FormControl>
           )}
 
-          <Stack direction="row" spacing={1.5} sx={{ mt: 2 }}>
+          <Stack
+            direction="row"
+            spacing={2}
+            useFlexGap
+            flexWrap="wrap"
+            sx={{ mt: 3, alignItems: "center" }}
+          >
             <Button
               variant="contained"
               color="info"
@@ -286,6 +282,21 @@ export default function SchemaDiffViewer() {
               }
               onClick={compareSchemas}
               disabled={loading || comparing || !selectedMigrationId}
+              sx={{
+                minWidth: 180,
+                minHeight: 42,
+                px: 2.5,
+                fontWeight: 700,
+                whiteSpace: "nowrap",
+                color: "#ffffff",
+                backgroundColor: "#0284c7",
+                "&:hover": {
+                  backgroundColor: "#0369a1",
+                },
+                "&.Mui-disabled": {
+                  color: "rgba(255,255,255,0.5)",
+                },
+              }}
             >
               {comparing ? "Comparing..." : "Compare Schemas"}
             </Button>
@@ -296,6 +307,7 @@ export default function SchemaDiffViewer() {
               startIcon={<Refresh />}
               onClick={loadMigrations}
               disabled={loading || comparing}
+              sx={{ minHeight: 42, px: 2 }}
             >
               Refresh
             </Button>
@@ -305,6 +317,7 @@ export default function SchemaDiffViewer() {
               color="inherit"
               onClick={resetComparison}
               disabled={comparing}
+              sx={{ minHeight: 42, px: 2 }}
             >
               Reset
             </Button>

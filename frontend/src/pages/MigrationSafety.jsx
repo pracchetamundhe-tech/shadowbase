@@ -268,25 +268,41 @@ export default function MigrationSafety() {
           )}
 
           <Stack direction="row" spacing={1.5} sx={{ mt: 2 }}>
-            <Button
-              variant="contained"
-              color="info"
-              startIcon={
-                scanning ? (
-                  <CircularProgress size={17} color="inherit" />
-                ) : (
-                  <Security />
-                )
-              }
-              onClick={runScan}
-              disabled={
-                loadingMigrations ||
-                scanning ||
-                !selectedMigrationId
-              }
-            >
-              {scanning ? "Scanning..." : "Run Safety Scan"}
-            </Button>
+            
+<Button
+  variant="contained"
+  color="info"
+  startIcon={
+    scanning ? (
+      <CircularProgress size={17} color="inherit" />
+    ) : (
+      <Security />
+    )
+  }
+  onClick={runScan}
+  disabled={
+    loadingMigrations ||
+    scanning ||
+    !selectedMigrationId
+  }
+  sx={{
+    minHeight: 42,
+    px: 2.5,
+    fontWeight: 700,
+    color: "#ffffff",
+    backgroundColor: "#0284c7",
+    "&:hover": {
+      backgroundColor: "#0369a1",
+    },
+    "&.Mui-disabled": {
+      color: "rgba(255,255,255,0.5)",
+      backgroundColor: "rgba(2,132,199,0.35)",
+    },
+  }}
+>
+  {scanning ? "Scanning..." : "Run Safety Scan"}
+</Button>
+
 
             <Button
               variant="outlined"

@@ -38,8 +38,7 @@ import {
   Close,
 } from "@mui/icons-material";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8081";
+import { getMigrations } from "../services/api";
 
 const panelStyle = {
   background: "linear-gradient(145deg, #19263a, #101a2b)",
@@ -95,15 +94,15 @@ export default function MigrationHistory() {
     setError("");
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/migrations`);
+      const data = await getMigrations();
 
-      if (!response.ok) {
-        throw new Error(`Failed to load migrations (${response.status})`);
-      }
+      const records = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.content)
+          ? data.content
+          : [];
 
-      const data = await response.json();
-
-      setMigrations(Array.isArray(data) ? data : data.content || []);
+      setMigrations(records);
     } catch (err) {
       setError(err.message || "Unable to load migration history.");
       setMigrations([]);
@@ -113,12 +112,13 @@ export default function MigrationHistory() {
   };
 
   useEffect(() => {
-  const timer = setTimeout(() => {
-    fetchMigrations();
-  }, 0);
+    const timer = setTimeout(() => {
+      fetchMigrations();
+    }, 0);
 
-  return () => clearTimeout(timer);
-}, []);
+    return () => clearTimeout(timer);
+  }, []);
+
   const filteredMigrations = useMemo(() => {
     return migrations.filter((migration) => {
       const name = migration.migrationName || "";
@@ -211,7 +211,7 @@ export default function MigrationHistory() {
         </Alert>
       )}
 
-      <Grid container spacing={2} mb={3}>
+      <Grid container spacing={2} mb={5}>
         {summaryCards.map((card) => (
           <Grid item xs={12} sm={6} md={3} key={card.title}>
             <Card sx={panelStyle}>
@@ -237,15 +237,16 @@ export default function MigrationHistory() {
       </Grid>
 
       <Card sx={panelStyle}>
-        <CardContent>
-          <Typography variant="h6" fontWeight={600} mb={2}>
+        <CardContent sx={{ p: 3 }}>
+          <Typography variant="h6" fontWeight={600} mb={3}>
             Migration Records
           </Typography>
 
           <Box
             display="flex"
-            gap={2}
+            alignItems="center"
             flexWrap="wrap"
+            gap={2}
             mb={3}
           >
             <TextField
@@ -254,8 +255,7 @@ export default function MigrationHistory() {
               onChange={(e) => setSearchTerm(e.target.value)}
               size="small"
               sx={{
-                minWidth: 240,
-                flex: 1,
+                width: { xs: "100%", sm: 420 },
                 "& .MuiInputBase-root": { color: "#fff" },
                 "& .MuiOutlinedInput-notchedOutline": {
                   borderColor: "rgba(255,255,255,0.2)",
@@ -275,7 +275,7 @@ export default function MigrationHistory() {
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               sx={{
-                minWidth: 160,
+                width: 180,
                 "& .MuiInputBase-root": { color: "#fff" },
                 "& .MuiInputLabel-root": { color: "gray" },
                 "& .MuiOutlinedInput-notchedOutline": {
@@ -291,7 +291,7 @@ export default function MigrationHistory() {
             </TextField>
           </Box>
 
-          <Divider sx={{ borderColor: "rgba(255,255,255,0.1)", mb: 2 }} />
+          <Divider sx={{ borderColor: "rgba(255,255,255,0.1)", mb: 3 }} />
 
           {loading ? (
             <Box display="flex" justifyContent="center" py={5}>
@@ -302,7 +302,12 @@ export default function MigrationHistory() {
               component={Paper}
               sx={{ background: "transparent", boxShadow: "none" }}
             >
-              <Table>
+              <Table
+                sx={{
+                  borderCollapse: "separate",
+                  borderSpacing: "0 8px",
+                }}
+              >
                 <TableHead>
                   <TableRow>
                     {[
@@ -315,7 +320,12 @@ export default function MigrationHistory() {
                     ].map((heading) => (
                       <TableCell
                         key={heading}
-                        sx={{ color: "#90caf9", fontWeight: 700 }}
+                        sx={{
+                          color: "#90caf9",
+                          fontWeight: 700,
+                          borderBottom: "1px solid rgba(255,255,255,0.15)",
+                          py: 2,
+                        }}
                       >
                         {heading}
                       </TableCell>
@@ -325,7 +335,18 @@ export default function MigrationHistory() {
 
                 <TableBody>
                   {filteredMigrations.map((migration) => (
-                    <TableRow key={migration.id}>
+                    <TableRow
+                      key={migration.id}
+                      sx={{
+                        "& td": {
+                          borderBottom: "1px solid rgba(255,255,255,0.08)",
+                          py: 2.5,
+                        },
+                        "&:hover": {
+                          backgroundColor: "rgba(255,255,255,0.035)",
+                        },
+                      }}
+                    >
                       <TableCell sx={{ color: "#fff" }}>
                         {migration.id}
                       </TableCell>
