@@ -1,7 +1,36 @@
 
 import { Card, CardContent, Typography, Box, Chip } from "@mui/material";
 
-function SystemHealthPanel({ backendOnline }) {
+function SystemHealthPanel({ backendOnline, environment }) {
+  const getDatabaseStatus = (database) => {
+    const status = String(database?.status || "").toUpperCase();
+
+    if (status === "CONNECTED") return "Online";
+    if (status === "DISCONNECTED") return "Offline";
+
+    return "Not Verified";
+  };
+
+  const getDockerStatus = () => {
+    const status = String(environment?.docker?.status || "").toUpperCase();
+
+    if (status === "CONNECTED") return "Online";
+    if (status === "DISCONNECTED") return "Offline";
+
+    return "Not Verified";
+  };
+
+  const productionStatus = getDatabaseStatus(
+    environment?.productionDatabase
+  );
+
+  const shadowStatus = getDatabaseStatus(
+    environment?.shadowDatabase
+  );
+
+  const dockerStatus = getDockerStatus();
+  const dockerVersion = environment?.docker?.version || "Not available";
+
   const healthItems = [
     {
       name: "Backend API",
@@ -9,31 +38,60 @@ function SystemHealthPanel({ backendOnline }) {
       description: backendOnline
         ? "Spring Boot server is responding"
         : "Spring Boot server is not connected",
-      color: backendOnline ? "success" : "error",
     },
     {
       name: "Production Database",
-      status: "Not Verified",
-      description: "MySQL production connection pending",
-      color: "warning",
+      status: productionStatus,
+      description:
+        productionStatus === "Online"
+          ? "MySQL production database is connected"
+          : productionStatus === "Offline"
+            ? "MySQL production database is disconnected"
+            : "Production database status is not available",
     },
     {
       name: "Shadow Database",
-      status: "Not Verified",
-      description: "Waiting for sandbox initialization",
-      color: "warning",
+      status: shadowStatus,
+      description:
+        shadowStatus === "Online"
+          ? "MySQL shadow database is connected"
+          : shadowStatus === "Offline"
+            ? "MySQL shadow database is disconnected"
+            : "Shadow database status is not available",
     },
     {
       name: "CDC Stream",
       status: "Not Verified",
-      description: "Debezium / Kafka connection pending",
-      color: "default",
+      description: "Kafka / Debezium connectivity has not yet been verified",
     },
   ];
 
+  const getStatusStyle = (status) => {
+    if (status === "Online") {
+      return {
+        color: "#ffffff",
+        backgroundColor: "#2e7d32",
+        fontWeight: 700,
+      };
+    }
+
+    if (status === "Offline") {
+      return {
+        color: "#ffffff",
+        backgroundColor: "#d32f2f",
+        fontWeight: 700,
+      };
+    }
+
+    return {
+      color: "#ffffff",
+      backgroundColor: "#ed6c02",
+      fontWeight: 700,
+    };
+  };
+
   return (
     <Box sx={{ width: "100%", mt: 3, mb: 3 }}>
-      {/* Health Monitoring */}
       <Typography variant="h5" fontWeight="bold" color="white" sx={{ mb: 0.5 }}>
         System Health
       </Typography>
@@ -70,9 +128,12 @@ function SystemHealthPanel({ backendOnline }) {
 
               <Chip
                 label={item.status}
-                color={item.color}
                 size="small"
-                sx={{ mb: 1.5 }}
+                sx={{
+                  ...getStatusStyle(item.status),
+                  mb: 1.5,
+                  borderRadius: 2,
+                }}
               />
 
               <Typography variant="body2" color="#94a3b8">
@@ -83,7 +144,6 @@ function SystemHealthPanel({ backendOnline }) {
         ))}
       </Box>
 
-      {/* Container Status */}
       <Typography
         variant="h5"
         fontWeight="bold"
@@ -94,7 +154,7 @@ function SystemHealthPanel({ backendOnline }) {
       </Typography>
 
       <Typography variant="body2" color="#94a3b8" sx={{ mb: 2 }}>
-        Shadow database container information
+        Docker Engine and shadow database environment
       </Typography>
 
       <Card
@@ -117,40 +177,36 @@ function SystemHealthPanel({ backendOnline }) {
           >
             <Box>
               <Typography variant="h6" fontWeight="bold">
-                MySQL Shadow Container
+                Docker Engine
               </Typography>
 
               <Typography variant="body2" color="#94a3b8" sx={{ mt: 1 }}>
-                Database image: MySQL 8.0
+                Docker Version: {dockerVersion}
               </Typography>
 
               <Typography variant="body2" color="#94a3b8" sx={{ mt: 0.5 }}>
-                Container ID: Not assigned
+                Shadow Database: {shadowStatus}
+              </Typography>
+
+              <Typography variant="body2" color="#94a3b8" sx={{ mt: 0.5 }}>
+                Container ID: Not provided by backend
               </Typography>
             </Box>
 
             <Chip
-              label="Not Verified"
-              color="warning"
-              variant="outlined"
+              label={dockerStatus}
+              size="small"
+              sx={{
+                ...getStatusStyle(dockerStatus),
+                border: "1px solid #263850",
+              }}
             />
           </Box>
 
           <Typography variant="body2" color="#94a3b8" sx={{ mt: 2 }}>
-            Container information will be updated when backend
-            Testcontainers integration is available.
+            Docker Engine status is reported by the backend environment
+            monitoring endpoint.
           </Typography>
-
-          <Chip
-            label="PENDING BACKEND INTEGRATION"
-            size="small"
-            sx={{
-              mt: 2,
-              color: "#38bdf8",
-              backgroundColor: "rgba(56,189,248,0.12)",
-              fontSize: "0.65rem",
-            }}
-          />
         </CardContent>
       </Card>
     </Box>

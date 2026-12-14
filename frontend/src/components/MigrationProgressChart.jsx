@@ -11,29 +11,28 @@ import {
   Cell,
 } from "recharts";
 
-// Temporary migration progress data until the backend API is connected
-const demoData = [
-  { stage: "Schema Analysis", progress: 100, color: "#22c55e" },
-  { stage: "Shadow Setup", progress: 80, color: "#38bdf8" },
-  { stage: "Query Replay", progress: 65, color: "#818cf8" },
-  { stage: "Validation", progress: 30, color: "#f59e0b" },
-  { stage: "Cutover", progress: 0, color: "#64748b" },
+const defaultColors = [
+  "#22c55e",
+  "#38bdf8",
+  "#818cf8",
+  "#f59e0b",
+  "#64748b",
 ];
 
 function MigrationProgressChart({ data = null }) {
-  // Use backend data when available; otherwise use demo data
-  const migrationData = data ?? demoData;
+  const isLiveData = Array.isArray(data);
+  const migrationData = isLiveData ? data : [];
 
-  // Identify demo data and empty API responses
-  const isDemoData = data === null;
-  const isEmpty = migrationData.length === 0;
-
-  // Assign colors when the backend doesn't provide them
   const chartData = migrationData.map((entry, index) => ({
     ...entry,
-    progress: Number(entry.progress) || 0,
-    color: entry.color || demoData[index % demoData.length].color,
+    progress: Math.min(
+      100,
+      Math.max(0, Number(entry.progress) || 0)
+    ),
+    color: entry.color || defaultColors[index % defaultColors.length],
   }));
+
+  const isEmpty = chartData.length === 0;
 
   return (
     <Card
@@ -68,24 +67,23 @@ function MigrationProgressChart({ data = null }) {
           }}
         >
           <Typography variant="body2" color="#94a3b8">
-            Completion by migration stage
+            Completion by migration
           </Typography>
 
           <Chip
-            label={isDemoData ? "DEMO DATA" : "LIVE DATA"}
+            label={isLiveData ? "LIVE DATA" : "WAITING FOR DATA"}
             size="small"
             sx={{
               height: 20,
-              color: isDemoData ? "#38bdf8" : "#4ade80",
-              backgroundColor: isDemoData
-                ? "rgba(56,189,248,0.12)"
-                : "rgba(74,222,128,0.12)",
+              color: isLiveData ? "#4ade80" : "#94a3b8",
+              backgroundColor: isLiveData
+                ? "rgba(74,222,128,0.12)"
+                : "rgba(148,163,184,0.12)",
               fontSize: "0.6rem",
             }}
           />
         </Box>
 
-        {/* Show empty-state message or the progress chart */}
         <Box sx={{ width: "100%", height: 260, minWidth: 0 }}>
           {isEmpty ? (
             <Box
@@ -97,7 +95,7 @@ function MigrationProgressChart({ data = null }) {
               }}
             >
               <Typography color="#94a3b8">
-                No data available
+                No migration data available
               </Typography>
             </Box>
           ) : (
@@ -149,8 +147,11 @@ function MigrationProgressChart({ data = null }) {
                   radius={[0, 6, 6, 0]}
                   background={{ fill: "#1e293b", radius: 6 }}
                 >
-                  {chartData.map((entry) => (
-                    <Cell key={entry.stage} fill={entry.color} />
+                  {chartData.map((entry, index) => (
+                    <Cell
+                      key={entry.stage || index}
+                      fill={entry.color}
+                    />
                   ))}
                 </Bar>
               </BarChart>

@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 
 import QueryActivityChart from "../components/QueryActivityChart";
@@ -53,19 +52,41 @@ const normalizeStatus = (status) => {
   return value;
 };
 
-function Dashboard() {
-  const [migrationStats, setMigrationStats] = useState(null);
-  const [replayLogs, setReplayLogs] = useState(null);
-  const [migrationErrors, setMigrationErrors] = useState(null);
-  const [environment, setEnvironment] = useState(null);
+// Keeps Dashboard data available while navigating between pages.
+let dashboardCache = null;
 
-  const [backendOnline, setBackendOnline] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [lastUpdated, setLastUpdated] = useState("");
-  const [apiErrors, setApiErrors] = useState([]);
+function Dashboard() {
+  const [migrationStats, setMigrationStats] = useState(
+    dashboardCache?.migrationStats ?? null,
+  );
+
+  const [replayLogs, setReplayLogs] = useState(
+    dashboardCache?.replayLogs ?? null,
+  );
+
+  const [migrationErrors, setMigrationErrors] = useState(
+    dashboardCache?.migrationErrors ?? null,
+  );
+
+  const [environment, setEnvironment] = useState(
+    dashboardCache?.environment ?? null,
+  );
+
+  const [backendOnline, setBackendOnline] = useState(
+    dashboardCache?.backendOnline ?? false,
+  );
+
+  const [loading, setLoading] = useState(!dashboardCache);
+
+  const [lastUpdated, setLastUpdated] = useState(
+    dashboardCache?.lastUpdated ?? "",
+  );
+
+  const [apiErrors, setApiErrors] = useState(dashboardCache?.apiErrors ?? []);
 
   const loadDashboardData = useCallback(async () => {
-    setLoading(true);
+    // Only show the initial loading state when no cached data exists.
+    setLoading(!dashboardCache);
     setApiErrors([]);
 
     const results = await Promise.allSettled([
@@ -78,50 +99,88 @@ function Dashboard() {
 
     const errors = [];
 
-    if (results[0].status === "fulfilled") {
-      setMigrationStats(results[0].value || {});
-    } else {
-      setMigrationStats(null);
-      errors.push("Migration statistics could not be loaded.");
-    }
-
-    if (results[1].status === "fulfilled") {
-      setReplayLogs(getRows(results[1].value));
-    } else {
-      setReplayLogs(null);
-      errors.push("Replay logs could not be loaded.");
-    }
-
-    if (results[2].status === "fulfilled") {
-      setMigrationErrors(getRows(results[2].value));
-    } else {
-      setMigrationErrors(null);
-      errors.push("Migration errors could not be loaded.");
-    }
-
-    // Backend is reachable if either health or environment endpoint responds.
     const healthReachable = results[3].status === "fulfilled";
     const environmentReachable = results[4].status === "fulfilled";
 
-    setBackendOnline(healthReachable || environmentReachable);
+    // Migration statistics
+    const updatedMigrationStats =
+      results[0].status === "fulfilled"
+        ? results[0].value || {}
+        : migrationStats;
+
+    if (results[0].status === "rejected") {
+      errors.push("Migration statistics could not be loaded.");
+    }
+
+    setMigrationStats(updatedMigrationStats);
+
+    // Replay logs
+    const updatedReplayLogs =
+      results[1].status === "fulfilled"
+        ? getRows(results[1].value)
+        : replayLogs;
+
+    if (results[1].status === "rejected") {
+      errors.push("Replay logs could not be loaded.");
+    }
+
+    setReplayLogs(updatedReplayLogs);
+
+    // Migration errors
+    const updatedMigrationErrors =
+      results[2].status === "fulfilled"
+        ? getRows(results[2].value)
+        : migrationErrors;
+
+    if (results[2].status === "rejected") {
+      errors.push("Migration errors could not be loaded.");
+    }
+
+    setMigrationErrors(updatedMigrationErrors);
+
+    // Backend connection
+    const updatedBackendOnline =
+      healthReachable || environmentReachable ? true : backendOnline;
+
+    setBackendOnline(updatedBackendOnline);
 
     if (!healthReachable && !environmentReachable) {
       errors.push("Backend API is not reachable.");
     }
 
-    if (environmentReachable) {
-      setEnvironment(results[4].value || null);
-    } else {
-      setEnvironment(null);
+    // Database environment
+    const updatedEnvironment = environmentReachable
+      ? results[4].value || null
+      : environment;
+
+    if (!environmentReachable) {
       errors.push("Database environment status could not be loaded.");
     }
 
+    setEnvironment(updatedEnvironment);
+
+    const updatedTime = new Date().toLocaleTimeString();
+
     setApiErrors(errors);
-    setLastUpdated(new Date().toLocaleTimeString());
+    setLastUpdated(updatedTime);
+
+    // Save the latest successful data for future navigation.
+    dashboardCache = {
+      migrationStats: updatedMigrationStats,
+      replayLogs: updatedReplayLogs,
+      migrationErrors: updatedMigrationErrors,
+      environment: updatedEnvironment,
+      backendOnline: updatedBackendOnline,
+      lastUpdated: updatedTime,
+      apiErrors: errors,
+    };
+
     setLoading(false);
-  }, []);
+  }, [migrationStats, replayLogs, migrationErrors, environment, backendOnline]);
 
   useEffect(() => {
+    if (dashboardCache) return;
+
     const timer = setTimeout(() => {
       loadDashboardData();
     }, 0);
@@ -135,11 +194,11 @@ function Dashboard() {
   }));
 
   const successfulQueries = normalizedLogs.filter(
-    (item) => item.normalizedStatus === "SUCCESS"
+    (item) => item.normalizedStatus === "SUCCESS",
   ).length;
 
   const failedQueries = normalizedLogs.filter(
-    (item) => item.normalizedStatus === "FAILURE"
+    (item) => item.normalizedStatus === "FAILURE",
   ).length;
 
   const totalQueries = normalizedLogs.length;
@@ -204,7 +263,7 @@ function Dashboard() {
     ([time, queries]) => ({
       time,
       queries,
-    })
+    }),
   );
 
   const metrics = [
@@ -223,8 +282,7 @@ function Dashboard() {
     },
     {
       title: "Successful Queries",
-      value:
-        replayLogs === null ? "—" : successfulQueries.toLocaleString(),
+      value: replayLogs === null ? "—" : successfulQueries.toLocaleString(),
       detail: "Successful replay records",
     },
   ];
@@ -283,7 +341,14 @@ function Dashboard() {
           </Typography>
         </Box>
 
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            flexWrap: "wrap",
+          }}
+        >
           <Chip
             label={backendOnline ? "Backend Connected" : "Backend Offline"}
             color={backendOnline ? "success" : "error"}
@@ -304,7 +369,7 @@ function Dashboard() {
               window.dispatchEvent(
                 new CustomEvent("shadowbase:navigate", {
                   detail: "Environments",
-                })
+                }),
               );
             }}
           >
@@ -406,7 +471,12 @@ function Dashboard() {
             </Typography>
 
             {apiErrors.map((error) => (
-              <Typography key={error} color="#cbd5e1" variant="body2" sx={{ mt: 0.5 }}>
+              <Typography
+                key={error}
+                color="#cbd5e1"
+                variant="body2"
+                sx={{ mt: 0.5 }}
+              >
                 • {error}
               </Typography>
             ))}
@@ -480,13 +550,23 @@ function Dashboard() {
 
       <Card sx={{ ...panelStyle, mb: 3 }}>
         <CardContent sx={{ p: 2.5 }}>
-          <Box sx={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 1, mb: 2 }}>
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 1,
+              mb: 2,
+            }}
+          >
             <Typography variant="h6" fontWeight="bold">
               Migration Statistics
             </Typography>
 
             <Chip
-              label={migrationStats === null ? "API UNAVAILABLE" : "BACKEND DATA"}
+              label={
+                migrationStats === null ? "API UNAVAILABLE" : "BACKEND DATA"
+              }
               size="small"
               color={migrationStats === null ? "warning" : "success"}
             />
@@ -555,7 +635,10 @@ function Dashboard() {
       </Box>
 
       <Box sx={{ width: "100%", mb: 3 }}>
-        <SystemHealthPanel backendOnline={backendOnline} />
+        <SystemHealthPanel
+          backendOnline={backendOnline}
+          environment={environment}
+        />{" "}
       </Box>
     </Box>
   );

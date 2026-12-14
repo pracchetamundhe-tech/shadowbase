@@ -10,8 +10,6 @@ import {
   Chip,
   CircularProgress,
   Divider,
-  Grid,
-  Stack,
   Typography,
 } from "@mui/material";
 
@@ -25,7 +23,7 @@ import {
   Cloud,
 } from "@mui/icons-material";
 
-import { getRequest } from "../services/api";
+import API_BASE_URL from "../services/api";
 
 const panelStyle = {
   background: "linear-gradient(145deg, #19263a, #101a2b)",
@@ -33,6 +31,43 @@ const panelStyle = {
   borderRadius: 3,
   color: "#fff",
 };
+
+// Handles both JSON and plain-text backend responses.
+
+const fetchEndpoint = async (endpoint) => {
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json, text/plain",
+    },
+  });
+
+  const responseText = await response.text();
+
+  if (!response.ok) {
+    throw new Error(
+      responseText || `Request failed with status ${response.status}`
+    );
+  }
+
+  const trimmedResponse = responseText.trim();
+
+  // Parse only responses that actually look like JSON.
+  if (
+    trimmedResponse.startsWith("{") ||
+    trimmedResponse.startsWith("[")
+  ) {
+    try {
+      return JSON.parse(trimmedResponse);
+    } catch {
+      throw new Error(`Invalid JSON response from ${endpoint}`);
+    }
+  }
+
+  // Return plain-text responses as they are.
+  return responseText;
+};
+
 
 export default function SystemHealth() {
   const [health, setHealth] = useState(null);
@@ -47,18 +82,19 @@ export default function SystemHealth() {
 
     try {
       const results = await Promise.allSettled([
-        getRequest("/api/health"),
-        getRequest("/api/environments/status"),
+        fetchEndpoint("/api/health"),
+        fetchEndpoint("/api/environments/status"),
       ]);
 
       if (results[0].status === "rejected") {
         throw new Error(
           results[0].reason?.message ||
-          "Backend health endpoint is unavailable."
+            "Backend health endpoint is unavailable."
         );
       }
 
       const healthData = results[0].value;
+
       const environmentData =
         results[1].status === "fulfilled"
           ? results[1].value
@@ -67,6 +103,10 @@ export default function SystemHealth() {
       setHealth(healthData);
       setEnvironment(environmentData);
       setLastChecked(new Date());
+
+      if (!environmentData) {
+        setError("Environment status could not be retrieved.");
+      }
     } catch (err) {
       setError(err.message || "Unable to retrieve system health.");
       setHealth(null);
@@ -77,21 +117,36 @@ export default function SystemHealth() {
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const initialCheck = setTimeout(() => {
       fetchHealth();
     }, 0);
 
-    return () => clearTimeout(timer);
+    const refreshInterval = setInterval(() => {
+      fetchHealth();
+    }, 15000);
+
+    return () => {
+      clearTimeout(initialCheck);
+      clearInterval(refreshInterval);
+    };
   }, []);
 
   const getStatus = (status) => {
     const normalized = String(status || "").toUpperCase();
 
-    if (["UP", "CONNECTED", "RUNNING", "HEALTHY"].includes(normalized)) {
+    if (
+      ["UP", "CONNECTED", "RUNNING", "HEALTHY", "ONLINE"].includes(
+        normalized
+      )
+    ) {
       return "success";
     }
 
-    if (["DOWN", "DISCONNECTED", "FAILED", "ERROR"].includes(normalized)) {
+    if (
+      ["DOWN", "DISCONNECTED", "FAILED", "ERROR", "OFFLINE"].includes(
+        normalized
+      )
+    ) {
       return "error";
     }
 
@@ -143,7 +198,7 @@ export default function SystemHealth() {
 
   const overallStatus = loading
     ? "CHECKING"
-    : error
+    : error && !health
       ? "ERROR"
       : connectedCount === services.length
         ? "HEALTHY"
@@ -151,17 +206,22 @@ export default function SystemHealth() {
 
   return (
     <Box sx={{ p: { xs: 2, md: 3 }, color: "#fff" }}>
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        justifyContent="space-between"
-        alignItems={{ xs: "flex-start", sm: "center" }}
-        spacing={2}
-        mb={3}
+      {/* Page heading */}
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: { xs: "column", sm: "row" },
+          justifyContent: "space-between",
+          alignItems: { xs: "flex-start", sm: "center" },
+          gap: 2,
+          mb: 3,
+        }}
       >
         <Box>
           <Typography variant="h4" fontWeight={700}>
             System Health
           </Typography>
+
           <Typography color="gray" mt={0.5}>
             Live status of ShadowBase services and infrastructure.
           </Typography>
@@ -176,16 +236,19 @@ export default function SystemHealth() {
         >
           Refresh
         </Button>
-      </Stack>
+      </Box>
 
+      {/* Overall status */}
       <Card sx={{ ...panelStyle, mb: 3 }}>
         <CardContent>
-          <Stack
-            direction="row"
-            justifyContent="space-between"
-            alignItems="center"
-            flexWrap="wrap"
-            gap={2}
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 2,
+            }}
           >
             <Box>
               <Typography color="gray" variant="body2">
@@ -197,7 +260,8 @@ export default function SystemHealth() {
               </Typography>
 
               <Typography color="gray" variant="body2" mt={1}>
-                {connectedCount} of {services.length} services verified as connected.
+                {connectedCount} of {services.length} services verified as
+                connected.
               </Typography>
             </Box>
 
@@ -215,7 +279,7 @@ export default function SystemHealth() {
                 }
               />
             )}
-          </Stack>
+          </Box>
 
           {lastChecked && (
             <Typography color="gray" variant="caption" display="block" mt={2}>
@@ -226,65 +290,97 @@ export default function SystemHealth() {
       </Card>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 3 }}>
+        <Alert severity="warning" sx={{ mb: 3 }}>
           {error}
         </Alert>
       )}
 
-      <Grid container spacing={2}>
+      {/* Service cards */}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: {
+            xs: "1fr",
+            sm: "repeat(2, minmax(0, 1fr))",
+            md: "repeat(3, minmax(0, 1fr))",
+          },
+          gap: 2,
+        }}
+      >
         {services.map((service) => {
           const color = getStatus(service.status);
 
           return (
-            <Grid item xs={12} sm={6} md={4} key={service.name}>
-              <Card sx={{ ...panelStyle, height: "100%" }}>
-                <CardContent>
-                  <Stack
-                    direction="row"
-                    justifyContent="space-between"
-                    alignItems="center"
-                    mb={2}
-                  >
-                    <Box sx={{ color: "#90caf9", fontSize: 30 }}>
-                      {service.icon}
-                    </Box>
+            <Card
+              key={service.name}
+              sx={{ ...panelStyle, height: "100%" }}
+            >
+              <CardContent>
+                <Box
+                  sx={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    mb: 2,
+                  }}
+                >
+                  <Box sx={{ color: "#90caf9", fontSize: 30 }}>
+                    {service.icon}
+                  </Box>
 
-                    {color === "success" ? (
-                      <CheckCircle color="success" />
-                    ) : color === "error" ? (
-                      <ErrorIcon color="error" />
-                    ) : (
-                      <Chip label={service.status} color="warning" size="small" />
-                    )}
-                  </Stack>
+                  {color === "success" ? (
+                    <CheckCircle color="success" />
+                  ) : color === "error" ? (
+                    <ErrorIcon color="error" />
+                  ) : (
+                    <Chip
+                      label={service.status}
+                      size="small"
+                      sx={{
+                        color: "#fff",
+                        backgroundColor: "#ed6c02",
+                        fontWeight: 700,
+                      }}
+                    />
+                  )}
+                </Box>
 
-                  <Typography variant="h6" fontWeight={600}>
-                    {service.name}
-                  </Typography>
+                <Typography variant="h6" fontWeight={600}>
+                  {service.name}
+                </Typography>
 
-                  <Typography color="gray" variant="body2" mt={0.5}>
-                    {service.description}
-                  </Typography>
+                <Typography color="gray" variant="body2" mt={0.5}>
+                  {service.description}
+                </Typography>
 
-                  <Divider
-                    sx={{
-                      my: 2,
-                      borderColor: "rgba(255,255,255,0.1)",
-                    }}
-                  />
+                <Divider
+                  sx={{
+                    my: 2,
+                    borderColor: "rgba(255,255,255,0.1)",
+                  }}
+                />
 
-                  <Chip label={service.status} color={color} size="small" />
-                </CardContent>
-              </Card>
-            </Grid>
+                <Chip
+                  label={service.status}
+                  size="small"
+                  sx={{
+                    color: "#fff",
+                    fontWeight: 700,
+                    backgroundColor:
+                      color === "success"
+                        ? "#2e7d32"
+                        : color === "error"
+                          ? "#d32f2f"
+                          : "#ed6c02",
+                  }}
+                />
+              </CardContent>
+            </Card>
           );
         })}
-      </Grid>
+      </Box>
 
-      <Typography color="gray" variant="caption" display="block" mt={3}>
-        Kafka and Debezium are marked NOT VERIFIED because their live
-        connectivity has not yet been confirmed.
-      </Typography>
+      
     </Box>
   );
 }
