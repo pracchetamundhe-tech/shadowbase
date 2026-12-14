@@ -10,23 +10,9 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-// Temporary query activity data until the backend API is connected
-const demoData = [
-  { time: "09 AM", queries: 120 },
-  { time: "10 AM", queries: 180 },
-  { time: "11 AM", queries: 150 },
-  { time: "12 PM", queries: 240 },
-  { time: "01 PM", queries: 210 },
-  { time: "02 PM", queries: 300 },
-  { time: "03 PM", queries: 270 },
-];
-
 function QueryActivityChart({ data = null }) {
-  // Use backend data when available; otherwise use demo data
-  const queryData = data ?? demoData;
-
-  // Identify demo data and empty API responses
-  const isDemoData = data === null;
+  const isLiveData = Array.isArray(data);
+  const queryData = isLiveData ? data : [];
   const isEmpty = queryData.length === 0;
 
   return (
@@ -66,20 +52,19 @@ function QueryActivityChart({ data = null }) {
           </Typography>
 
           <Chip
-            label={isDemoData ? "DEMO DATA" : "LIVE DATA"}
+            label={isLiveData ? "LIVE DATA" : "WAITING FOR DATA"}
             size="small"
             sx={{
               height: 20,
-              color: isDemoData ? "#38bdf8" : "#4ade80",
-              backgroundColor: isDemoData
-                ? "rgba(56,189,248,0.12)"
-                : "rgba(74,222,128,0.12)",
+              color: isLiveData ? "#4ade80" : "#94a3b8",
+              backgroundColor: isLiveData
+                ? "rgba(74,222,128,0.12)"
+                : "rgba(148,163,184,0.12)",
               fontSize: "0.6rem",
             }}
           />
         </Box>
 
-        {/* Show empty-state message or the line chart */}
         <Box sx={{ width: "100%", height: 260, minWidth: 0 }}>
           {isEmpty ? (
             <Box
@@ -91,7 +76,7 @@ function QueryActivityChart({ data = null }) {
               }}
             >
               <Typography color="#94a3b8">
-                No data available
+                No replay activity available
               </Typography>
             </Box>
           ) : (

@@ -626,7 +626,7 @@ function Dashboard() {
         </Box>
 
         <Box sx={{ minWidth: 0 }}>
-          <MigrationProgressChart data={null} />
+          <MigrationProgressChart data={migrationStats} />
         </Box>
 
         <Box sx={{ minWidth: 0 }}>

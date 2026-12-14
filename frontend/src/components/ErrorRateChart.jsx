@@ -8,42 +8,32 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-// Temporary data until the backend API is connected
-const demoData = [
-  { status: "SUCCESS", count: 3 },
-  { status: "FAILURE", count: 1 },
-];
-
-// Colors for query results
 const COLORS = {
   SUCCESS: "#22c55e",
   FAILURE: "#ef4444",
 };
 
 function ErrorRateChart({ data = null }) {
-  // Use backend data when available; otherwise use demo data
-  const chartSource = data ?? demoData;
+  const isLiveData = Array.isArray(data);
 
-  // Convert backend response into Recharts format
-  const chartData = chartSource.map((item) => ({
-    name:
-      item.status === "SUCCESS"
-        ? "Successful"
-        : item.status === "FAILURE"
-          ? "Failed"
-          : item.status,
-    value: Number(item.count) || 0,
-    status: item.status,
-  }));
+  const chartData = isLiveData
+    ? data.map((item) => ({
+        name:
+          item.status === "SUCCESS"
+            ? "Successful"
+            : item.status === "FAILURE"
+              ? "Failed"
+              : item.status,
+        value: Number(item.count) || 0,
+        status: item.status,
+      }))
+    : [];
 
-  // Calculate total queries
   const totalQueries = chartData.reduce(
     (total, item) => total + item.value,
     0
   );
 
-  // Identify demo data and empty API responses
-  const isDemoData = data === null;
   const isEmpty = chartData.length === 0;
 
   return (
@@ -83,22 +73,21 @@ function ErrorRateChart({ data = null }) {
           </Typography>
 
           <Chip
-            label={isDemoData ? "DEMO DATA" : "LIVE DATA"}
+            label={isLiveData ? "LIVE DATA" : "WAITING FOR DATA"}
             size="small"
             sx={{
               height: 20,
-              color: isDemoData ? "#38bdf8" : "#4ade80",
-              backgroundColor: isDemoData
-                ? "rgba(56,189,248,0.12)"
-                : "rgba(74,222,128,0.12)",
+              color: isLiveData ? "#4ade80" : "#94a3b8",
+              backgroundColor: isLiveData
+                ? "rgba(74,222,128,0.12)"
+                : "rgba(148,163,184,0.12)",
               fontSize: "0.6rem",
             }}
           />
         </Box>
 
-        {/* Show empty-state message or the chart */}
         <Box sx={{ width: "100%", height: 260, position: "relative" }}>
-          {isEmpty ? (
+          {isEmpty || totalQueries === 0 ? (
             <Box
               sx={{
                 height: "100%",
@@ -108,7 +97,7 @@ function ErrorRateChart({ data = null }) {
               }}
             >
               <Typography color="#94a3b8">
-                No data available
+                No query results available
               </Typography>
             </Box>
           ) : (
@@ -144,7 +133,6 @@ function ErrorRateChart({ data = null }) {
                 </PieChart>
               </ResponsiveContainer>
 
-              {/* Total queries displayed in the centre */}
               <Box
                 sx={{
                   position: "absolute",
@@ -167,8 +155,7 @@ function ErrorRateChart({ data = null }) {
           )}
         </Box>
 
-        {/* Chart legend */}
-        {!isEmpty && (
+        {!isEmpty && totalQueries > 0 && (
           <Box
             sx={{
               display: "flex",

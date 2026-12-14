@@ -11,28 +11,33 @@ import {
   Cell,
 } from "recharts";
 
-const defaultColors = [
-  "#22c55e",
-  "#38bdf8",
-  "#818cf8",
-  "#f59e0b",
-  "#64748b",
-];
+const migrationColors = {
+  COMPLETED: "#22c55e",
+  RUNNING: "#38bdf8",
+  PENDING: "#f59e0b",
+  FAILED: "#ef4444",
+};
 
 function MigrationProgressChart({ data = null }) {
-  const isLiveData = Array.isArray(data);
-  const migrationData = isLiveData ? data : [];
+  const isLiveData =
+    data !== null && typeof data === "object" && !Array.isArray(data);
 
-  const chartData = migrationData.map((entry, index) => ({
-    ...entry,
-    progress: Math.min(
-      100,
-      Math.max(0, Number(entry.progress) || 0)
-    ),
-    color: entry.color || defaultColors[index % defaultColors.length],
-  }));
+  const chartData = isLiveData
+    ? ["COMPLETED", "RUNNING", "PENDING", "FAILED"].map((status) => ({
+        stage: status.charAt(0) + status.slice(1).toLowerCase(),
+        status,
+        total: Number(data[status]) || 0,
+        color: migrationColors[status],
+      }))
+    : [];
 
-  const isEmpty = chartData.length === 0;
+  const isEmpty =
+    !isLiveData || chartData.every((entry) => entry.total === 0);
+
+  const totalMigrations = chartData.reduce(
+    (sum, entry) => sum + entry.total,
+    0
+  );
 
   return (
     <Card
@@ -67,7 +72,7 @@ function MigrationProgressChart({ data = null }) {
           }}
         >
           <Typography variant="body2" color="#94a3b8">
-            Completion by migration
+            Migration status distribution
           </Typography>
 
           <Chip
@@ -83,6 +88,14 @@ function MigrationProgressChart({ data = null }) {
             }}
           />
         </Box>
+
+        <Typography
+          variant="body2"
+          color="#cbd5e1"
+          sx={{ mb: 1 }}
+        >
+          Total migrations: {totalMigrations}
+        </Typography>
 
         <Box sx={{ width: "100%", height: 260, minWidth: 0 }}>
           {isEmpty ? (
@@ -103,7 +116,7 @@ function MigrationProgressChart({ data = null }) {
               <BarChart
                 data={chartData}
                 layout="vertical"
-                margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
+                margin={{ top: 5, right: 25, left: 0, bottom: 5 }}
               >
                 <CartesianGrid
                   stroke="#263850"
@@ -113,12 +126,12 @@ function MigrationProgressChart({ data = null }) {
 
                 <XAxis
                   type="number"
-                  domain={[0, 100]}
+                  allowDecimals={false}
+                  domain={[0, "dataMax + 1"]}
                   stroke="#94a3b8"
                   tick={{ fontSize: 10 }}
                   tickLine={false}
                   axisLine={false}
-                  unit="%"
                 />
 
                 <YAxis
@@ -132,7 +145,7 @@ function MigrationProgressChart({ data = null }) {
                 />
 
                 <Tooltip
-                  formatter={(value) => [`${value}%`, "Progress"]}
+                  formatter={(value) => [value, "Migrations"]}
                   contentStyle={{
                     background: "#111c2e",
                     border: "1px solid #334760",
@@ -142,14 +155,13 @@ function MigrationProgressChart({ data = null }) {
                 />
 
                 <Bar
-                  dataKey="progress"
+                  dataKey="total"
                   barSize={17}
                   radius={[0, 6, 6, 0]}
-                  background={{ fill: "#1e293b", radius: 6 }}
                 >
-                  {chartData.map((entry, index) => (
+                  {chartData.map((entry) => (
                     <Cell
-                      key={entry.stage || index}
+                      key={entry.status}
                       fill={entry.color}
                     />
                   ))}
