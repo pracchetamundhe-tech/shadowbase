@@ -1,5 +1,5 @@
 
-package com.example.shadowbase.contoller;
+package com.shadowbase.shadowbase.controller;
 
 import java.util.HashSet;
 import java.util.List;
@@ -8,8 +8,8 @@ import java.util.Set;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import com.example.shadowbase.kafka.producer.ReplayRequestProducer;
-import com.example.shadowbase.model.ReplayRequest;
+import com.shadowbase.shadowbase.entity.MigrationEvent;
+import com.shadowbase.shadowbase.kafka.ReplayRequestProducer;
 
 @RestController
 @RequestMapping("/api/replay")
@@ -24,7 +24,7 @@ public class ReplayRequestController {
 
     @PostMapping("/request")
     public ResponseEntity<String> sendReplayRequest(
-            @RequestBody List<ReplayRequest> requests) {
+            @RequestBody List<MigrationEvent> requests) {
 
         if (requests == null || requests.isEmpty()) {
             return ResponseEntity.badRequest()
@@ -33,7 +33,7 @@ public class ReplayRequestController {
 
         Set<String> replayIds = new HashSet<>();
 
-        for (ReplayRequest request : requests) {
+        for (MigrationEvent request : requests) {
 
             if (request == null ||
                 isBlank(request.getReplayId()) ||
@@ -51,7 +51,7 @@ public class ReplayRequestController {
             }
         }
 
-        for (ReplayRequest request : requests) {
+        for (MigrationEvent request : requests) {
             replayRequestProducer.sendReplayRequest(request);
         }
 

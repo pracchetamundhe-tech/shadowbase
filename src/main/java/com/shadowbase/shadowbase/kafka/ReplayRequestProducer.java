@@ -1,23 +1,23 @@
-package com.example.shadowbase.kafka.producer;
 
+package com.shadowbase.shadowbase.kafka;
+
+import com.shadowbase.shadowbase.entity.MigrationEvent;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
-
-import com.example.shadowbase.model.ReplayRequest;
 
 @Service
 public class ReplayRequestProducer {
 
     private static final String TOPIC = "replay-requests";
 
-    private final KafkaTemplate<String, ReplayRequest> kafkaTemplate;
+    private final KafkaTemplate<String, MigrationEvent> kafkaTemplate;
 
     public ReplayRequestProducer(
-            KafkaTemplate<String, ReplayRequest> kafkaTemplate) {
+            KafkaTemplate<String, MigrationEvent> kafkaTemplate) {
         this.kafkaTemplate = kafkaTemplate;
     }
 
-    public void sendReplayRequest(ReplayRequest request) {
+    public void sendReplayRequest(MigrationEvent request) {
 
         kafkaTemplate.send(
                 TOPIC,
@@ -39,4 +39,3 @@ public class ReplayRequestProducer {
         });
     }
 }
-
