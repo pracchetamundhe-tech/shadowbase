@@ -9,10 +9,6 @@ services:
       - "8081:8081"
     env_file:
       - .env
-    environment:
-      AIVEN_KAFKA_CA_PATH: /app/certs/ca.pem
-    volumes:
-      - ./src/main/resources/ca.pem:/app/certs/ca.pem:ro
     restart: unless-stopped
 
   kafka-connect:
@@ -20,27 +16,36 @@ services:
     container_name: shadowbase-kafka-connect
     ports:
       - "8083:8083"
-    volumes:
-      - ./src/main/resources/ca.pem:/kafka/ca.pem:ro
     environment:
-      BOOTSTRAP_SERVERS: shadowbase-kafka-shadowbase.i.aivencloud.com:10949
+      BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS}
       GROUP_ID: shadowbase-connect
       CONFIG_STORAGE_TOPIC: shadowbase-connect-configs
       OFFSET_STORAGE_TOPIC: shadowbase-connect-offsets
       STATUS_STORAGE_TOPIC: shadowbase-connect-status
+
       KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
       VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+
       CONNECT_SECURITY_PROTOCOL: SASL_SSL
-      CONNECT_SASL_MECHANISM: SCRAM-SHA-256
-      CONNECT_SASL_JAAS_CONFIG: 'org.apache.kafka.common.security.scram.ScramLoginModule required username="avnadmin" password="${KAFKA_PASSWORD}";'
-      CONNECT_SSL_TRUSTSTORE_TYPE: PEM
-      CONNECT_SSL_TRUSTSTORE_LOCATION: /kafka/ca.pem
+      CONNECT_SASL_MECHANISM: PLAIN
+      CONNECT_SASL_JAAS_CONFIG: 'org.apache.kafka.common.security.plain.PlainLoginModule required username="${KAFKA_USERNAME}" password="${KAFKA_PASSWORD}";'
+
       CONNECT_PRODUCER_SECURITY_PROTOCOL: SASL_SSL
-      CONNECT_PRODUCER_SASL_MECHANISM: SCRAM-SHA-256
-      CONNECT_PRODUCER_SASL_JAAS_CONFIG: 'org.apache.kafka.common.security.scram.ScramLoginModule required username="avnadmin" password="${KAFKA_PASSWORD}";'
-      CONNECT_PRODUCER_SSL_TRUSTSTORE_TYPE: PEM
-      CONNECT_PRODUCER_SSL_TRUSTSTORE_LOCATION: /kafka/ca.pem
+      CONNECT_PRODUCER_SASL_MECHANISM: PLAIN
+      CONNECT_PRODUCER_SASL_JAAS_CONFIG: 'org.apache.kafka.common.security.plain.PlainLoginModule required username="${KAFKA_USERNAME}" password="${KAFKA_PASSWORD}";'
+
+      CONNECT_CONSUMER_SECURITY_PROTOCOL: SASL_SSL
+      CONNECT_CONSUMER_SASL_MECHANISM: PLAIN
+      CONNECT_CONSUMER_SASL_JAAS_CONFIG: 'org.apache.kafka.common.security.plain.PlainLoginModule required username="${KAFKA_USERNAME}" password="${KAFKA_PASSWORD}";'
+
       CONNECT_CONFIG_PROVIDERS: env
       CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
+      KAFKA_USERNAME: ${KAFKA_USERNAME}
       KAFKA_PASSWORD: ${KAFKA_PASSWORD}
+
+    env_file:
+      - .env
+
+    restart: unless-stopped
