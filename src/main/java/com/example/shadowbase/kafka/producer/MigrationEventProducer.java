@@ -1,10 +1,10 @@
 package com.example.shadowbase.kafka.producer;
 
 import org.springframework.kafka.core.KafkaTemplate;
-
+import org.springframework.stereotype.Component;
 import com.example.shadowbase.model.MigrationEvent;
 
-
+@Component
 public class MigrationEventProducer {
 
     private static final String TOPIC =
